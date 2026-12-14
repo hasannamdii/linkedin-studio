@@ -17,11 +17,14 @@ import {
   Loader2,
   BookmarkCheck,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { COPY, type Lang } from "@/lib/i18n";
+import type { PlatformId } from "@/lib/research";
 
 interface PainPoint {
   id: number;
+  source?: string;
   title: string;
   why_it_hurts: string;
   angle: string;
@@ -45,13 +48,31 @@ const ACCENT_PRESETS = [
   { name: "Crimson", hex: "#E11D48" },
 ];
 
+const PLATFORMS: { id: PlatformId; fa: string; en: string }[] = [
+  { id: "all", fa: "همه شبکه‌ها", en: "All Platforms" },
+  { id: "linkedin", fa: "لینکدین", en: "LinkedIn" },
+  { id: "reddit", fa: "ردیت", en: "Reddit" },
+  { id: "x", fa: "توییتر / X", en: "X / Twitter" },
+  { id: "instagram", fa: "اینستاگرام", en: "Instagram" },
+  { id: "tiktok", fa: "تیک‌تاک", en: "TikTok" },
+  { id: "youtube", fa: "یوتیوب", en: "YouTube" },
+  { id: "google", fa: "گوگل", en: "Google" },
+];
+
 const DEFAULT_WEBHOOK =
   "https://hasan-namdii.app.n8n.cloud/webhook/linkedin-studio";
 
 export function StudioApp() {
   const [lang, setLang] = useState<Lang>("fa");
   const [accent, setAccent] = useState<string>("#7C3AED");
+  const [engine, setEngine] = useState<"direct" | "n8n">("n8n");
   const [webhookUrl, setWebhookUrl] = useState<string>(DEFAULT_WEBHOOK);
+  const [geminiApiKey, setGeminiApiKey] = useState<string>("");
+  const [tavilyApiKey, setTavilyApiKey] = useState<string>("");
+  const [youtubeApiKey, setYoutubeApiKey] = useState<string>("");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([
+    "all",
+  ]);
 
   const [topic, setTopic] = useState("");
   const [lastTopic, setLastTopic] = useState("");
@@ -63,11 +84,9 @@ export function StudioApp() {
   >("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Feedback edit mode
   const [isEditing, setIsEditing] = useState(false);
   const [feedbackInput, setFeedbackInput] = useState("");
 
-  // Sheets & modals
   const [showPalette, setShowPalette] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -77,23 +96,31 @@ export function StudioApp() {
 
   const t = COPY[lang];
 
-  // Hydrate saved preferences from localStorage
   useEffect(() => {
     try {
       const savedAccent = localStorage.getItem("studio_accent");
       const savedLang = localStorage.getItem("studio_lang") as Lang | null;
       const savedWebhook = localStorage.getItem("studio_webhook");
+      const savedEngine = localStorage.getItem("studio_engine");
+      const savedGemini = localStorage.getItem("studio_gemini_key");
+      const savedTavily = localStorage.getItem("studio_tavily_key");
+      const savedYoutube = localStorage.getItem("studio_youtube_key");
       const savedHistory = localStorage.getItem("studio_history");
+
       if (savedAccent) setAccent(savedAccent);
       if (savedLang === "fa" || savedLang === "en") setLang(savedLang);
       if (savedWebhook) setWebhookUrl(savedWebhook);
+      if (savedEngine === "direct" || savedEngine === "n8n")
+        setEngine(savedEngine);
+      if (savedGemini) setGeminiApiKey(savedGemini);
+      if (savedTavily) setTavilyApiKey(savedTavily);
+      if (savedYoutube) setYoutubeApiKey(savedYoutube);
       if (savedHistory) setApprovedPosts(JSON.parse(savedHistory));
     } catch {
       // ignore storage errors
     }
   }, []);
 
-  // Sync document direction & CSS variable
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
@@ -111,6 +138,19 @@ export function StudioApp() {
     setTimeout(() => setToast(""), 2800);
   };
 
+  const togglePlatform = (id: PlatformId) => {
+    if (id === "all") {
+      setSelectedPlatforms(["all"]);
+      return;
+    }
+    const withoutAll = selectedPlatforms.filter((p) => p !== "all");
+    const exists = withoutAll.includes(id);
+    const next = exists
+      ? withoutAll.filter((p) => p !== id)
+      : [...withoutAll, id];
+    setSelectedPlatforms(next.length === 0 ? ["all"] : next);
+  };
+
   const callStudioApi = async (payload: Record<string, unknown>) => {
     setErrorMsg("");
     const res = await fetch("/api/studio", {
@@ -119,7 +159,12 @@ export function StudioApp() {
       body: JSON.stringify({
         ...payload,
         lang,
+        engine,
         webhookUrl,
+        geminiApiKey,
+        tavilyApiKey,
+        youtubeApiKey,
+        platforms: selectedPlatforms,
         approvedPosts: approvedPosts.slice(0, 15),
       }),
     });
@@ -147,8 +192,8 @@ export function StudioApp() {
       if (pains.length === 0) {
         setErrorMsg(
           lang === "fa"
-            ? "نتیجه‌ای یافت نشد. لطفاً مطمئن شوید ورک‌فلو Webhook در n8n فعال (Active) است و کلید Tavily وارد شده."
-            : "No pain points returned. Make sure the n8n Studio Webhook workflow is Active and Tavily API key is set."
+            ? "نتیجه‌ای یافت نشد. تنظیمات اتصال را بررسی کنید."
+            : "No pain points returned. Please check your connection settings."
         );
       } else {
         setPainPoints(pains);
@@ -187,6 +232,7 @@ export function StudioApp() {
     try {
       const data = await callStudioApi({
         action: "rewrite_hook",
+        topic: lastTopic,
         currentDraft: draft,
       });
       if (data.draft) setDraft(data.draft);
@@ -204,6 +250,7 @@ export function StudioApp() {
     try {
       const data = await callStudioApi({
         action: "edit_feedback",
+        topic: lastTopic,
         currentDraft: draft,
         feedback: feedbackInput.trim(),
       });
@@ -249,6 +296,10 @@ export function StudioApp() {
     e.preventDefault();
     try {
       localStorage.setItem("studio_webhook", webhookUrl.trim());
+      localStorage.setItem("studio_engine", engine);
+      localStorage.setItem("studio_gemini_key", geminiApiKey.trim());
+      localStorage.setItem("studio_tavily_key", tavilyApiKey.trim());
+      localStorage.setItem("studio_youtube_key", youtubeApiKey.trim());
     } catch {
       // ignore
     }
@@ -301,7 +352,6 @@ export function StudioApp() {
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Bilingual FA / EN Pill */}
             <button
               type="button"
               onClick={() => setLang(lang === "fa" ? "en" : "fa")}
@@ -311,7 +361,6 @@ export function StudioApp() {
               <span>{lang === "fa" ? "EN" : "FA"}</span>
             </button>
 
-            {/* Color Palette Trigger */}
             <button
               type="button"
               onClick={() => setShowPalette(true)}
@@ -321,7 +370,6 @@ export function StudioApp() {
               <Palette className="h-4 w-4" style={{ color: accent }} />
             </button>
 
-            {/* Archive Trigger */}
             <button
               type="button"
               onClick={() => setShowHistory(true)}
@@ -339,7 +387,6 @@ export function StudioApp() {
               )}
             </button>
 
-            {/* n8n Settings Trigger */}
             <button
               type="button"
               onClick={() => setShowSettings(true)}
@@ -352,23 +399,41 @@ export function StudioApp() {
         </div>
       </header>
 
-      {/* iOS Toast */}
       {toast && (
         <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold text-white shadow-2xl backdrop-blur-2xl">
           {toast}
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-3xl px-4 pb-32 pt-6">
-        {/* Error Banner */}
+      <main className="relative z-10 mx-auto max-w-3xl px-4 pb-36 pt-5">
+        {/* Multi-Platform Filter Pills */}
+        <div className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          {PLATFORMS.map((p) => {
+            const active = selectedPlatforms.includes(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => togglePlatform(p.id)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                  active
+                    ? "text-white shadow-md"
+                    : "border border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                }`}
+                style={active ? { backgroundColor: accent } : undefined}
+              >
+                {lang === "fa" ? p.fa : p.en}
+              </button>
+            );
+          })}
+        </div>
+
         {errorMsg && (
           <div className="mb-5 rounded-[24px] border border-red-500/30 bg-red-500/10 p-4 text-xs leading-6 text-red-200 backdrop-blur-xl">
             {errorMsg}
           </div>
         )}
 
-        {/* Loading State with Glowing Orb */}
         {loadingMode !== "idle" && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div
@@ -387,11 +452,10 @@ export function StudioApp() {
           </div>
         )}
 
-        {/* Empty / Hero Screen (iOS AI App Aesthetic) */}
         {loadingMode === "idle" && painPoints.length === 0 && !draft && (
-          <section className="flex flex-col items-center py-10 text-center">
+          <section className="flex flex-col items-center py-8 text-center">
             <div
-              className="orb-animate mb-7 h-32 w-32 rounded-full transition-all duration-700"
+              className="orb-animate mb-6 h-28 w-28 rounded-full transition-all duration-700"
               style={{
                 background: `radial-gradient(circle at 32% 28%, #ffffffb0 0%, ${accent} 52%, #050507 100%)`,
                 boxShadow: `0 0 80px 12px ${accent}55`,
@@ -405,8 +469,7 @@ export function StudioApp() {
               {t.heroDesc}
             </p>
 
-            {/* Quick-start Suggestion Cards */}
-            <div className="mt-8 grid w-full gap-2.5 sm:grid-cols-3">
+            <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-3">
               {t.suggestions.map((s) => (
                 <button
                   key={s}
@@ -427,7 +490,6 @@ export function StudioApp() {
           </section>
         )}
 
-        {/* Pain Points List */}
         {loadingMode === "idle" && painPoints.length > 0 && !draft && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -455,7 +517,7 @@ export function StudioApp() {
                   key={p.id || idx}
                   className="rounded-[28px] border border-white/[0.09] bg-white/[0.04] p-5 backdrop-blur-2xl transition hover:border-white/20"
                 >
-                  <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <span
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
@@ -467,6 +529,11 @@ export function StudioApp() {
                         {p.title}
                       </h3>
                     </div>
+                    {p.source && (
+                      <span className="rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-bold text-white/75">
+                        {p.source}
+                      </span>
+                    )}
                   </div>
 
                   <div className="mb-4 space-y-2 text-xs leading-6 text-white/75">
@@ -498,7 +565,6 @@ export function StudioApp() {
           </section>
         )}
 
-        {/* Draft & LinkedIn Preview */}
         {loadingMode === "idle" && draft && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -525,7 +591,6 @@ export function StudioApp() {
               </div>
             </div>
 
-            {/* iOS Glass LinkedIn Preview Card */}
             <div className="rounded-[30px] border border-white/[0.1] bg-white/[0.04] p-5 shadow-2xl backdrop-blur-2xl">
               <div className="mb-4 flex items-center justify-between border-b border-white/[0.07] pb-3.5">
                 <div className="flex items-center gap-3">
@@ -553,7 +618,6 @@ export function StudioApp() {
                 {draft}
               </div>
 
-              {/* Action Pills */}
               <div className="mt-5 flex flex-wrap gap-2 border-t border-white/[0.07] pt-4">
                 <button
                   type="button"
@@ -597,7 +661,6 @@ export function StudioApp() {
                 </button>
               </div>
 
-              {/* Inline Edit Feedback Form */}
               {isEditing && (
                 <form
                   onSubmit={handleApplyFeedback}
@@ -631,7 +694,7 @@ export function StudioApp() {
             e.preventDefault();
             handleResearch();
           }}
-          className="mx-auto flex max-w-2xl items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] p-1.5 pl-2 pr-4 shadow-2xl backdrop-blur-2xl mx-4 sm:mx-auto"
+          className="mx-4 flex max-w-2xl items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] p-1.5 pl-2 pr-4 shadow-2xl backdrop-blur-2xl sm:mx-auto"
         >
           <input
             type="text"
@@ -772,16 +835,18 @@ export function StudioApp() {
         </div>
       )}
 
-      {/* n8n Settings iOS Sheet */}
+      {/* Engine & API Settings iOS Sheet */}
       {showSettings && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center">
           <form
             onSubmit={handleSaveSettings}
-            className="w-full max-w-md rounded-[32px] border border-white/15 bg-[#101014] p-6 shadow-2xl"
+            className="max-h-[88vh] w-full max-w-md space-y-4 overflow-y-auto rounded-[32px] border border-white/15 bg-[#101014] p-6 shadow-2xl"
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-white">
-                {t.settingsTitle}
+                {lang === "fa"
+                  ? "تنظیمات موتور و کلیدهای رایگان"
+                  : "Engine & Free API Settings"}
               </h3>
               <button
                 type="button"
@@ -792,17 +857,100 @@ export function StudioApp() {
               </button>
             </div>
 
-            <label className="mb-1.5 block text-xs font-bold text-white/80">
-              {t.webhookLabel}
-            </label>
-            <input
-              type="url"
-              required
-              dir="ltr"
-              value={webhookUrl}
-              onChange={(e) => setWebhookUrl(e.target.value)}
-              className="mb-5 w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
-            />
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-white/80">
+                {lang === "fa" ? "موتور پردازش" : "Processing Engine"}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEngine("direct")}
+                  className={`flex items-center justify-center gap-1.5 rounded-2xl border py-2.5 text-xs font-bold transition ${
+                    engine === "direct"
+                      ? "border-white text-white"
+                      : "border-white/10 bg-white/[0.04] text-white/60"
+                  }`}
+                  style={
+                    engine === "direct" ? { backgroundColor: accent } : undefined
+                  }
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>{lang === "fa" ? "مستقیم (سریع)" : "Direct (Fast)"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEngine("n8n")}
+                  className={`rounded-2xl border py-2.5 text-xs font-bold transition ${
+                    engine === "n8n"
+                      ? "border-white text-white"
+                      : "border-white/10 bg-white/[0.04] text-white/60"
+                  }`}
+                  style={
+                    engine === "n8n" ? { backgroundColor: accent } : undefined
+                  }
+                >
+                  n8n Webhook
+                </button>
+              </div>
+            </div>
+
+            {engine === "direct" ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-white/80">
+                    Google Gemini API Key *
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={geminiApiKey}
+                    onChange={(e) => setGeminiApiKey(e.target.value)}
+                    placeholder="AIza..."
+                    className="w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-white/80">
+                    Tavily API Key ({lang === "fa" ? "اختیاری" : "Optional"})
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={tavilyApiKey}
+                    onChange={(e) => setTavilyApiKey(e.target.value)}
+                    placeholder="tvly-... (or uses DuckDuckGo + Reddit free)"
+                    className="w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-white/80">
+                    YouTube Data API v3 Key ({lang === "fa" ? "اختیاری" : "Optional"})
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={youtubeApiKey}
+                    onChange={(e) => setYoutubeApiKey(e.target.value)}
+                    placeholder="AIza... (10,000 free/day)"
+                    className="w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-white/80">
+                  {t.webhookLabel}
+                </label>
+                <input
+                  type="url"
+                  required
+                  dir="ltr"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  className="w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
+                />
+              </div>
+            )}
 
             <button
               type="submit"

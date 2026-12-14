@@ -2,11 +2,11 @@ export type Lang = "fa" | "en";
 
 export const COPY = {
   fa: {
-    brand: "استودیو لینکدین",
-    subtitle: "اکوسیستم ۳ ایجنته",
-    heroTitle: "امروز چه دردی از مخاطب را به پست تبدیل کنیم؟",
+    brand: "استودیو دغدغه‌یاب",
+    subtitle: "لینکدین، ردیت، X، اینستاگرام، تیک‌تاک، یوتیوب و گوگل",
+    heroTitle: "شغلت یا موضوعت چیه؟ بریم دغدغه‌هاشو پیدا کنیم",
     heroDesc:
-      "موضوع را بنویسید؛ ایجنت رصدگر بحث‌های لینکدین را می‌گردد، تحلیل‌گر ۳ درد واقعی را پیدا می‌کند و نویسنده برند با لحن شما پست می‌سازد.",
+      "هر شغل یا موضوعی رو بنویس؛ ربات کل شبکه‌های اجتماعی رو می‌گرده، ۳ درد واقعی پیدا می‌کنه و راهکار + سناریو + پست اختصاصی می‌سازه.",
     inputPlaceholder: "موضوع یا ایده را بنویسید (مثلاً: مشکلات کسب‌وکارها در ویدیوی معرفی محصول)...",
     researching: "در حال رصد لینکدین و استخراج ۳ درد واقعی...",
     writing: "در حال نگارش پست با لحن اختصاصی برند شما...",
@@ -43,11 +43,11 @@ export const COPY = {
     ],
   },
   en: {
-    brand: "LinkedIn Studio",
-    subtitle: "3-Agent Ecosystem",
-    heroTitle: "What audience pain point should we turn into a post today?",
+    brand: "Pain-Point Studio",
+    subtitle: "LinkedIn, Reddit, X, IG, TikTok, YouTube & Google",
+    heroTitle: "What’s your job or topic? Let’s hunt real pain points.",
     heroDesc:
-      "Enter any topic; the Scout searches LinkedIn discussions, the Analyst extracts 3 real bottlenecks, and the Ghostwriter crafts a post in your Brand Voice.",
+      "Enter any profession or niche; the AI scouts across social platforms, finds 3 real bottlenecks, and writes a solution, scenario & post.",
     inputPlaceholder: "Enter a topic or niche (e.g., why product demo videos fail to convert)...",
     researching: "Scouting LinkedIn discussions & extracting 3 real pain points...",
     writing: "Drafting 3 sharp hooks & full post in your Brand Voice...",
