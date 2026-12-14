@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+:root {
+  --accent: #7c3aed;
+}
+
+body {
+  background-color: #050507;
+  color: #ffffff;
+  font-family: var(--font-vazirmatn), var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+html[lang="en"] body {
+  font-family: var(--font-jakarta), var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+}
+
+@keyframes orbPulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.06) rotate(6deg);
+    filter: brightness(1.18);
+  }
+}
+
+.orb-animate {
+  animation: orbPulse 5s ease-in-out infinite;
+}
