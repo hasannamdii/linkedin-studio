@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runMultiPlatformResearch, type PlatformId } from "@/lib/research";
 import {
+  extractSearchQueries,
   runFastResearchAndReply,
   runCompanionChat,
   runDirectWriterAgent,
@@ -133,15 +134,24 @@ export async function POST(req: NextRequest) {
       const platforms: PlatformId[] = Array.isArray(body.platforms)
         ? body.platforms
         : ["all"];
+      const topicStr = String(body.topic ?? "");
+      const { enQuery, faQuery } = await extractSearchQueries({
+        userMessage: topicStr,
+        provider,
+        apiKey,
+      });
+
       const { snippets, sourceCards } = await runMultiPlatformResearch({
-        topic: String(body.topic ?? ""),
+        topic: topicStr,
+        enQuery,
+        faQuery,
         platforms,
         tavilyApiKey,
         youtubeApiKey,
       });
 
       const result = await runFastResearchAndReply({
-        topic: String(body.topic ?? ""),
+        topic: topicStr,
         lang,
         snippets,
         provider,

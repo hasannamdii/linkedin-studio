@@ -81,33 +81,72 @@ async function searchRedditFree(topic: string): Promise<ResearchSnippet[]> {
   try {
     const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(
       topic
-    )}&sort=relevance&limit=6`;
+    )}&sort=relevance&limit=10`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "PainPointStudio/1.0" },
+      headers: {
+        "User-Agent": "web:signalhunt:v1.0 (by /u/signalhunt_app)",
+        Accept: "application/json",
+      },
       signal: AbortSignal.timeout(5500),
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const children = data?.data?.children ?? [];
-    return children
+    if (res.ok) {
+      const data = await res.json();
+      const children = data?.data?.children ?? [];
+      const items = children
+        .map(
+          (c: {
+            data?: {
+              title?: string;
+              selftext?: string;
+              permalink?: string;
+              subreddit_name_prefixed?: string;
+            };
+          }) => {
+            const p = c.data;
+            if (!p?.title || !p?.permalink) return null;
+            return {
+              platformId: "reddit" as const,
+              platform: p.subreddit_name_prefixed ?? "Reddit",
+              author: p.subreddit_name_prefixed ?? "r/all",
+              title: p.title,
+              content: (p.selftext || p.title).slice(0, 280),
+              url: `https://www.reddit.com${p.permalink}`,
+            };
+          }
+        )
+        .filter(Boolean) as ResearchSnippet[];
+      if (items.length > 0) return items;
+    }
+  } catch {
+    // fall through to PullPush
+  }
+
+  try {
+    const ppUrl = `https://api.pullpush.io/reddit/search/submission/?q=${encodeURIComponent(
+      topic
+    )}&size=8`;
+    const ppRes = await fetch(ppUrl, { signal: AbortSignal.timeout(5500) });
+    if (!ppRes.ok) return [];
+    const ppData = await ppRes.json();
+    return (ppData?.data ?? [])
       .map(
-        (c: {
-          data?: {
-            title?: string;
-            selftext?: string;
-            permalink?: string;
-            subreddit_name_prefixed?: string;
-          };
+        (p: {
+          title?: string;
+          selftext?: string;
+          permalink?: string;
+          subreddit?: string;
         }) => {
-          const p = c.data;
-          if (!p?.title) return null;
+          if (!p?.title || !p?.permalink) return null;
+          const sub = p.subreddit ? `r/${p.subreddit}` : "Reddit";
           return {
             platformId: "reddit" as const,
-            platform: p.subreddit_name_prefixed ?? "Reddit",
-            author: p.subreddit_name_prefixed ?? "r/all",
+            platform: sub,
+            author: sub,
             title: p.title,
             content: (p.selftext || p.title).slice(0, 280),
-            url: `https://reddit.com${p.permalink ?? ""}`,
+            url: p.permalink.startsWith("http")
+              ? p.permalink
+              : `https://www.reddit.com${p.permalink}`,
           };
         }
       )
@@ -189,6 +228,18 @@ async function searchTavily(
   }
 }
 
+function decodeDuckDuckGoUrl(rawHref: string): string {
+  try {
+    const full = rawHref.startsWith("//") ? `https:${rawHref}` : rawHref;
+    const u = new URL(full);
+    const uddg = u.searchParams.get("uddg");
+    if (uddg) return decodeURIComponent(uddg);
+    return full;
+  } catch {
+    return rawHref;
+  }
+}
+
 async function searchDuckDuckGoFree(
   query: string,
   fallbackPlatform: Exclude<PlatformId, "all">
@@ -210,9 +261,10 @@ async function searchDuckDuckGoFree(
     const regex =
       /<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
     let m: RegExpExecArray | null;
-    while ((m = regex.exec(html)) !== null && snippets.length < 6) {
+    while ((m = regex.exec(html)) !== null && snippets.length < 8) {
       const clean = (s: string) => s.replace(/<[^>]+>/g, "").trim();
-      const url = m[1];
+      const url = decodeDuckDuckGoUrl(m[1]);
+      if (!url.startsWith("http")) continue;
       const pid = detectPlatformFromUrl(url, fallbackPlatform);
       snippets.push({
         platformId: pid,
@@ -261,42 +313,48 @@ function pickDiverseTop8(snippets: ResearchSnippet[]): ResearchSnippet[] {
 
 export async function runMultiPlatformResearch(params: {
   topic: string;
+  enQuery?: string;
+  faQuery?: string;
   platforms: PlatformId[];
   tavilyApiKey?: string;
   youtubeApiKey?: string;
 }): Promise<{ snippets: ResearchSnippet[]; sourceCards: ResearchSnippet[] }> {
   const { topic, platforms, tavilyApiKey, youtubeApiKey } = params;
+  const searchEn = (params.enQuery || topic).trim();
+  const searchFa = (params.faQuery || topic).trim();
   const useAll = platforms.includes("all") || platforms.length === 0;
   const hasTavily = Boolean(tavilyApiKey?.trim());
 
   const tasks: Promise<ResearchSnippet[]>[] = [];
 
   if (useAll || platforms.includes("reddit")) {
-    tasks.push(searchRedditFree(topic));
+    tasks.push(searchRedditFree(searchEn));
   }
 
   if ((useAll || platforms.includes("youtube")) && youtubeApiKey?.trim()) {
-    tasks.push(searchYouTubeFree(topic, youtubeApiKey));
+    tasks.push(searchYouTubeFree(searchEn, youtubeApiKey));
   }
 
   if (useAll) {
-    const qLinkedInX = `(site:linkedin.com/posts OR site:x.com OR site:twitter.com) ${topic}`;
-    const qSocial = `(site:instagram.com OR site:tiktok.com OR site:youtube.com) ${topic}`;
-    const qGoogle = `${topic}`;
+    const qLinkedInX = `(site:linkedin.com/posts OR site:x.com OR site:twitter.com) ${searchEn}`;
+    const qSocial = `(site:instagram.com OR site:tiktok.com OR site:youtube.com) ${searchEn}`;
+    const qGoogle = searchFa || searchEn;
 
     if (hasTavily) {
+      tasks.push(searchTavily(`site:reddit.com ${searchEn}`, "reddit", tavilyApiKey!, 5));
       tasks.push(searchTavily(qLinkedInX, "x", tavilyApiKey!, 8));
       tasks.push(searchTavily(qSocial, "instagram", tavilyApiKey!, 8));
       tasks.push(searchTavily(qGoogle, "google", tavilyApiKey!, 6));
     } else {
       tasks.push(searchDuckDuckGoFree(qLinkedInX, "x"));
+      tasks.push(searchDuckDuckGoFree(qSocial, "youtube"));
       tasks.push(searchDuckDuckGoFree(qGoogle, "google"));
     }
   } else {
     for (const p of platforms) {
-      if (p === "reddit" || p === "all") continue;
+      if (p === "all") continue;
       if (p === "youtube" && youtubeApiKey?.trim()) continue;
-      const query = p === "google" ? topic : `${SITE_FILTERS[p]} ${topic}`;
+      const query = p === "google" ? searchFa : `${SITE_FILTERS[p]} ${searchEn}`;
       tasks.push(
         hasTavily
           ? searchTavily(query, p, tavilyApiKey!, 8)
@@ -313,12 +371,16 @@ export async function runMultiPlatformResearch(params: {
     }
   }
 
+  const valid = combined.filter((s) => s.url && s.title);
   const sourceCards = useAll
-    ? pickDiverseTop8(combined)
-    : combined.filter((s) => s.url && s.title).slice(0, 8);
+    ? pickDiverseTop8(valid)
+    : valid.filter((s) => platforms.includes(s.platformId)).slice(0, 8);
+
+  const finalCards =
+    sourceCards.length > 0 ? sourceCards : valid.slice(0, 8);
 
   return {
     snippets: combined.slice(0, 18),
-    sourceCards,
+    sourceCards: finalCards,
   };
 }

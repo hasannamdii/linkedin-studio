@@ -190,6 +190,33 @@ async function callAi(params: {
   });
 }
 
+export async function extractSearchQueries(params: {
+  userMessage: string;
+  provider: AiProvider;
+  apiKey: string;
+}): Promise<{ enQuery: string; faQuery: string }> {
+  try {
+    const raw = await callAi({
+      provider: params.provider,
+      apiKey: params.apiKey,
+      temperature: 0.1,
+      systemPrompt: `Extract concise search keywords from the user's message for searching social media (Reddit, X, LinkedIn, YouTube, Instagram, TikTok).
+Return STRICT JSON ONLY:
+{"enQuery": "2-4 English words (e.g. backend developer)", "faQuery": "2-4 Persian words (e.g. برنامه نویس بک اند)"}`,
+      userPrompt: params.userMessage,
+    });
+    const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : cleaned);
+    return {
+      enQuery: String(parsed?.enQuery || params.userMessage).trim(),
+      faQuery: String(parsed?.faQuery || params.userMessage).trim(),
+    };
+  } catch {
+    return { enQuery: params.userMessage, faQuery: params.userMessage };
+  }
+}
+
 export async function runFastResearchAndReply(params: {
   topic: string;
   lang: "fa" | "en";
