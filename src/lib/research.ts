@@ -205,7 +205,7 @@ async function searchDuckDuckGoFree(
  * In "All" mode, pick 1 from each distinct platform first so cards are a rich mix
  * (e.g., 1 LinkedIn, 1 Reddit, 1 X, 1 YouTube, 1 Instagram/TikTok/Google).
  */
-function pickDiverseTop5(snippets: ResearchSnippet[]): ResearchSnippet[] {
+function pickDiverseTop8(snippets: ResearchSnippet[]): ResearchSnippet[] {
   const valid = snippets.filter((s) => s.url && s.title);
   const seenUrls = new Set<string>();
   const usedPlatforms = new Set<string>();
@@ -217,7 +217,7 @@ function pickDiverseTop5(snippets: ResearchSnippet[]): ResearchSnippet[] {
       usedPlatforms.add(s.platformId);
       seenUrls.add(s.url);
       diverse.push(s);
-      if (diverse.length === 5) return diverse;
+      if (diverse.length === 8) return diverse;
     }
   }
 
@@ -225,7 +225,7 @@ function pickDiverseTop5(snippets: ResearchSnippet[]): ResearchSnippet[] {
     if (seenUrls.has(s.url)) continue;
     seenUrls.add(s.url);
     diverse.push(s);
-    if (diverse.length === 5) break;
+    if (diverse.length === 8) break;
   }
 
   return diverse;
@@ -257,9 +257,9 @@ export async function runMultiPlatformResearch(params: {
     const qGoogle = `${topic}`;
 
     if (hasTavily) {
-      tasks.push(searchTavily(qLinkedInX, "x", tavilyApiKey!, 6));
-      tasks.push(searchTavily(qSocial, "instagram", tavilyApiKey!, 6));
-      tasks.push(searchTavily(qGoogle, "google", tavilyApiKey!, 5));
+      tasks.push(searchTavily(qLinkedInX, "x", tavilyApiKey!, 8));
+      tasks.push(searchTavily(qSocial, "instagram", tavilyApiKey!, 8));
+      tasks.push(searchTavily(qGoogle, "google", tavilyApiKey!, 6));
     } else {
       tasks.push(searchDuckDuckGoFree(qLinkedInX, "x"));
       tasks.push(searchDuckDuckGoFree(qGoogle, "google"));
@@ -271,7 +271,7 @@ export async function runMultiPlatformResearch(params: {
       const query = p === "google" ? topic : `${SITE_FILTERS[p]} ${topic}`;
       tasks.push(
         hasTavily
-          ? searchTavily(query, p, tavilyApiKey!, 6)
+          ? searchTavily(query, p, tavilyApiKey!, 8)
           : searchDuckDuckGoFree(query, p)
       );
     }
@@ -286,8 +286,8 @@ export async function runMultiPlatformResearch(params: {
   }
 
   const sourceCards = useAll
-    ? pickDiverseTop5(combined)
-    : combined.filter((s) => s.url && s.title).slice(0, 5);
+    ? pickDiverseTop8(combined)
+    : combined.filter((s) => s.url && s.title).slice(0, 8);
 
   return {
     snippets: combined.slice(0, 18),

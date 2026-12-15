@@ -1,62 +1,70 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MessageCircle, ArrowBigUp, Play, Heart } from "lucide-react";
 import type { ResearchSnippet } from "@/lib/research";
 
 const PLATFORM_STYLE: Record<
   ResearchSnippet["platformId"],
   {
-    bg: string;
+    cardBg: string;
     border: string;
     badgeBg: string;
+    accentText: string;
     label: string;
   }
 > = {
   linkedin: {
-    bg: "linear-gradient(135deg, rgba(10,102,194,0.28), rgba(10,102,194,0.06))",
-    border: "rgba(10,102,194,0.45)",
+    cardBg: "linear-gradient(160deg, rgba(10,102,194,0.22), rgba(10,15,28,0.92))",
+    border: "rgba(10,102,194,0.5)",
     badgeBg: "#0A66C2",
+    accentText: "#60A5FA",
     label: "LinkedIn",
   },
   reddit: {
-    bg: "linear-gradient(135deg, rgba(255,69,0,0.26), rgba(255,69,0,0.06))",
-    border: "rgba(255,69,0,0.45)",
+    cardBg: "linear-gradient(160deg, rgba(255,69,0,0.22), rgba(18,12,10,0.94))",
+    border: "rgba(255,69,0,0.5)",
     badgeBg: "#FF4500",
+    accentText: "#FB923C",
     label: "Reddit",
   },
   x: {
-    bg: "linear-gradient(135deg, rgba(255,255,255,0.14), rgba(24,24,27,0.6))",
-    border: "rgba(255,255,255,0.28)",
+    cardBg: "linear-gradient(160deg, rgba(39,39,42,0.55), rgba(9,9,11,0.96))",
+    border: "rgba(255,255,255,0.26)",
     badgeBg: "#18181B",
-    label: "X / Twitter",
+    accentText: "#E4E4E7",
+    label: "X",
   },
   instagram: {
-    bg: "linear-gradient(135deg, rgba(221,42,123,0.28), rgba(245,133,41,0.10))",
-    border: "rgba(221,42,123,0.48)",
+    cardBg: "linear-gradient(160deg, rgba(225,48,108,0.24), rgba(18,10,18,0.94))",
+    border: "rgba(225,48,108,0.5)",
     badgeBg: "linear-gradient(135deg, #F58529, #DD2A7B, #8134AF)",
+    accentText: "#F472B6",
     label: "Instagram",
   },
   tiktok: {
-    bg: "linear-gradient(135deg, rgba(37,244,238,0.20), rgba(254,44,85,0.14))",
-    border: "rgba(37,244,238,0.40)",
+    cardBg: "linear-gradient(160deg, rgba(0,242,234,0.16), rgba(10,10,14,0.95))",
+    border: "rgba(0,242,234,0.42)",
     badgeBg: "#010101",
+    accentText: "#2DD4BF",
     label: "TikTok",
   },
   youtube: {
-    bg: "linear-gradient(135deg, rgba(255,0,0,0.26), rgba(255,0,0,0.06))",
-    border: "rgba(255,0,0,0.45)",
+    cardBg: "linear-gradient(160deg, rgba(255,0,0,0.22), rgba(18,8,8,0.95))",
+    border: "rgba(255,0,0,0.5)",
     badgeBg: "#FF0000",
+    accentText: "#F87171",
     label: "YouTube",
   },
   google: {
-    bg: "linear-gradient(135deg, rgba(66,133,244,0.25), rgba(52,168,83,0.10))",
+    cardBg: "linear-gradient(160deg, rgba(66,133,244,0.20), rgba(10,14,24,0.94))",
     border: "rgba(66,133,244,0.45)",
     badgeBg: "#4285F4",
+    accentText: "#93C5FD",
     label: "Google",
   },
 };
 
-function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
+export function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
   switch (id) {
     case "linkedin":
       return (
@@ -113,52 +121,83 @@ export function PlatformCards({
   if (!cards || cards.length === 0) return null;
 
   return (
-    <div className="space-y-2">
-      <p className="text-[11px] font-bold text-white/60">
+    <div className="space-y-2.5">
+      <p className="text-[11px] font-bold text-white/65">
         {lang === "fa"
-          ? "۵ پست و منبع واقعی پیداشده (برای باز کردن لینک اصلی کلیک کنید):"
-          : "Top 5 real posts found (tap any card to open original link):"}
+          ? "پست‌ها و بحث‌های واقعی پیداشده (برای باز کردن لینک اصلی کلیک کنید):"
+          : "Real posts & discussions found (tap any card to open original link):"}
       </p>
-      <div className="flex gap-2.5 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
-        {cards.map((card, i) => {
+
+      {/* 4x2 Horizontal Grid on desktop */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.slice(0, 8).map((card, i) => {
           const st = PLATFORM_STYLE[card.platformId] ?? PLATFORM_STYLE.google;
+          const cleanHost = card.url
+            .replace(/^https?:\/\/(www\.)?/, "")
+            .split("/")[0];
+
           return (
             <a
               key={`${card.url}-${i}`}
               href={card.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex min-w-[230px] flex-col justify-between rounded-2xl p-3.5 text-start backdrop-blur-xl transition hover:scale-[1.01] active:scale-[0.98] sm:min-w-0"
+              className="group flex flex-col justify-between rounded-2xl p-3 text-start backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
               style={{
-                background: st.bg,
+                background: st.cardBg,
                 border: `1px solid ${st.border}`,
               }}
             >
               <div>
-                <div className="mb-2.5 flex items-center justify-between gap-2">
+                {/* Authentic Platform Card Header */}
+                <div className="mb-2 flex items-center justify-between gap-1.5">
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold text-white shadow-sm"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs"
                     style={{ background: st.badgeBg }}
                   >
                     <PlatformLogo id={card.platformId} />
                     <span>{card.platform || st.label}</span>
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-white/50 transition group-hover:text-white" />
+                  <ExternalLink className="h-3 w-3 shrink-0 text-white/45 transition group-hover:text-white" />
                 </div>
 
-                <h4 className="line-clamp-2 text-xs font-extrabold leading-5 text-white">
+                {/* Title */}
+                <h4 className="line-clamp-2 text-[11px] font-extrabold leading-4 text-white">
                   {card.title}
                 </h4>
+
+                {/* Snippet */}
                 {card.content && (
-                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-white/65">
+                  <p className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-white/65">
                     {card.content}
                   </p>
                 )}
               </div>
 
-              <span className="mt-2.5 block truncate text-[10px] font-medium text-white/45" dir="ltr">
-                {card.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 38)}
-              </span>
+              {/* Platform-specific authentic footer */}
+              <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[10px] text-white/50">
+                <span className="truncate" dir="ltr">
+                  {cleanHost}
+                </span>
+                <span
+                  className="flex items-center gap-1 font-bold"
+                  style={{ color: st.accentText }}
+                >
+                  {card.platformId === "reddit" && (
+                    <ArrowBigUp className="h-3.5 w-3.5" />
+                  )}
+                  {card.platformId === "x" && (
+                    <MessageCircle className="h-3 w-3" />
+                  )}
+                  {card.platformId === "youtube" && (
+                    <Play className="h-3 w-3 fill-current" />
+                  )}
+                  {(card.platformId === "instagram" ||
+                    card.platformId === "tiktok") && (
+                    <Heart className="h-3 w-3" />
+                  )}
+                </span>
+              </div>
             </a>
           );
         })}

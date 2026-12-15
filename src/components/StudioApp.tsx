@@ -3,11 +3,9 @@
 import { useState, useEffect, useRef } from "react";
 import {
   Sparkles,
-  Palette,
   History,
   Settings,
   ArrowUp,
-  RotateCcw,
   Check,
   Copy,
   RefreshCw,
@@ -22,7 +20,7 @@ import {
 import { COPY, type Lang } from "@/lib/i18n";
 import type { PlatformId, ResearchSnippet } from "@/lib/research";
 import type { AiProvider } from "@/lib/agents";
-import { PlatformCards } from "@/components/PlatformCards";
+import { PlatformCards, PlatformLogo } from "@/components/PlatformCards";
 
 interface PainPoint {
   id: number;
@@ -52,41 +50,111 @@ interface ApprovedPost {
   lang: Lang;
 }
 
-const ACCENT_PRESETS = [
-  { name: "Violet", hex: "#7C3AED" },
-  { name: "Magenta", hex: "#D946EF" },
-  { name: "Solar", hex: "#EA580C" },
-  { name: "Emerald", hex: "#10B981" },
-  { name: "Electric", hex: "#3B82F6" },
-  { name: "Crimson", hex: "#E11D48" },
-];
-
-const PLATFORMS: { id: PlatformId; fa: string; en: string }[] = [
-  { id: "all", fa: "همه شبکه‌ها", en: "All Platforms" },
-  { id: "linkedin", fa: "لینکدین", en: "LinkedIn" },
-  { id: "reddit", fa: "ردیت", en: "Reddit" },
-  { id: "x", fa: "توییتر / X", en: "X / Twitter" },
-  { id: "instagram", fa: "اینستاگرام", en: "Instagram" },
-  { id: "tiktok", fa: "تیک‌تاک", en: "TikTok" },
-  { id: "youtube", fa: "یوتیوب", en: "YouTube" },
-  { id: "google", fa: "گوگل", en: "Google" },
+const PLATFORMS: {
+  id: PlatformId;
+  fa: string;
+  en: string;
+  themeColor: string;
+  orbSecondary: string;
+}[] = [
+  {
+    id: "all",
+    fa: "همه شبکه‌ها",
+    en: "All",
+    themeColor: "#1E40AF", // سرمه‌ای و مشکی
+    orbSecondary: "#0F172A",
+  },
+  {
+    id: "linkedin",
+    fa: "لینکدین",
+    en: "LinkedIn",
+    themeColor: "#0A66C2",
+    orbSecondary: "#082F49",
+  },
+  {
+    id: "reddit",
+    fa: "ردیت",
+    en: "Reddit",
+    themeColor: "#FF4500",
+    orbSecondary: "#431407",
+  },
+  {
+    id: "x",
+    fa: "توییتر / X",
+    en: "X / Twitter",
+    themeColor: "#3F3F46", // مشکی / ذغالی ایکس
+    orbSecondary: "#09090B",
+  },
+  {
+    id: "instagram",
+    fa: "اینستاگرام",
+    en: "Instagram",
+    themeColor: "#E1306C",
+    orbSecondary: "#500724",
+  },
+  {
+    id: "tiktok",
+    fa: "تیک‌تاک",
+    en: "TikTok",
+    themeColor: "#0D9488",
+    orbSecondary: "#042F2E",
+  },
+  {
+    id: "youtube",
+    fa: "یوتیوب",
+    en: "YouTube",
+    themeColor: "#DC2626", // قرمز یوتیوب
+    orbSecondary: "#450A0A",
+  },
+  {
+    id: "google",
+    fa: "گوگل",
+    en: "Google",
+    themeColor: "#2563EB",
+    orbSecondary: "#172554",
+  },
 ];
 
 const DEFAULT_WEBHOOK =
   "https://hasan-namdii.app.n8n.cloud/webhook/linkedin-studio";
 
+function SignalHuntLogo({ accent }: { accent: string }) {
+  return (
+    <div
+      className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 shadow-lg transition-all duration-500"
+      style={{
+        background: `linear-gradient(135deg, ${accent}, #050507)`,
+        boxShadow: `0 8px 24px -6px ${accent}90`,
+      }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        className="h-5 w-5 text-white"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none" />
+        <path d="M16.24 7.76a6 6 0 0 1 0 8.49" />
+        <path d="M7.76 16.24a6 6 0 0 1 0-8.49" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" opacity="0.65" />
+        <path d="M4.93 19.07a10 10 0 0 1 0-14.14" opacity="0.65" />
+      </svg>
+    </div>
+  );
+}
+
 export function StudioApp() {
   const [lang, setLang] = useState<Lang>("fa");
-  const [accent, setAccent] = useState<string>("#7C3AED");
+  const [activePlatform, setActivePlatform] = useState<PlatformId>("all");
   const [engine, setEngine] = useState<"direct" | "n8n">("direct");
   const [aiProvider, setAiProvider] = useState<AiProvider>("groq");
   const [webhookUrl, setWebhookUrl] = useState<string>(DEFAULT_WEBHOOK);
   const [aiApiKey, setAiApiKey] = useState<string>("");
   const [tavilyApiKey, setTavilyApiKey] = useState<string>("");
   const [youtubeApiKey, setYoutubeApiKey] = useState<string>("");
-  const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([
-    "all",
-  ]);
 
   const [input, setInput] = useState("");
   const [lastTopic, setLastTopic] = useState("");
@@ -102,7 +170,6 @@ export function StudioApp() {
   const [isEditing, setIsEditing] = useState(false);
   const [feedbackInput, setFeedbackInput] = useState("");
 
-  const [showPalette, setShowPalette] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [approvedPosts, setApprovedPosts] = useState<ApprovedPost[]>([]);
@@ -112,24 +179,34 @@ export function StudioApp() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const t = COPY[lang];
 
+  const currentTheme =
+    PLATFORMS.find((p) => p.id === activePlatform) ?? PLATFORMS[0];
+  const accent = currentTheme.themeColor;
+
   useEffect(() => {
     try {
-      const savedAccent = localStorage.getItem("studio_accent");
       const savedLang = localStorage.getItem("studio_lang") as Lang | null;
       const savedWebhook = localStorage.getItem("studio_webhook");
       const savedEngine = localStorage.getItem("studio_engine");
-      const savedProvider = localStorage.getItem("studio_provider") as AiProvider | null;
-      const savedAiKey = localStorage.getItem("studio_ai_key") || localStorage.getItem("studio_gemini_key");
+      const savedProvider = localStorage.getItem(
+        "studio_provider"
+      ) as AiProvider | null;
+      const savedAiKey =
+        localStorage.getItem("studio_ai_key") ||
+        localStorage.getItem("studio_gemini_key");
       const savedTavily = localStorage.getItem("studio_tavily_key");
       const savedYoutube = localStorage.getItem("studio_youtube_key");
       const savedHistory = localStorage.getItem("studio_history");
 
-      if (savedAccent) setAccent(savedAccent);
       if (savedLang === "fa" || savedLang === "en") setLang(savedLang);
       if (savedWebhook) setWebhookUrl(savedWebhook);
       if (savedEngine === "direct" || savedEngine === "n8n")
         setEngine(savedEngine);
-      if (savedProvider === "groq" || savedProvider === "openrouter" || savedProvider === "gemini")
+      if (
+        savedProvider === "groq" ||
+        savedProvider === "openrouter" ||
+        savedProvider === "gemini"
+      )
         setAiProvider(savedProvider);
       if (savedAiKey) setAiApiKey(savedAiKey);
       if (savedTavily) setTavilyApiKey(savedTavily);
@@ -146,7 +223,6 @@ export function StudioApp() {
     document.documentElement.style.setProperty("--accent", accent);
     try {
       localStorage.setItem("studio_lang", lang);
-      localStorage.setItem("studio_accent", accent);
     } catch {
       // ignore
     }
@@ -161,17 +237,20 @@ export function StudioApp() {
     setTimeout(() => setToast(""), 2800);
   };
 
-  const togglePlatform = (id: PlatformId) => {
-    if (id === "all") {
-      setSelectedPlatforms(["all"]);
-      return;
-    }
-    const withoutAll = selectedPlatforms.filter((p) => p !== "all");
-    const exists = withoutAll.includes(id);
-    const next = exists
-      ? withoutAll.filter((p) => p !== id)
-      : [...withoutAll, id];
-    setSelectedPlatforms(next.length === 0 ? ["all"] : next);
+  const resetAll = () => {
+    setMessages([]);
+    setLatestPains([]);
+    setLatestDraft("");
+    setSelectedPain(null);
+    setLastTopic("");
+    setErrorMsg("");
+    setIsEditing(false);
+  };
+
+  const handleSelectPlatformTab = (id: PlatformId) => {
+    if (id === activePlatform) return;
+    setActivePlatform(id);
+    resetAll();
   };
 
   const callStudioApi = async (payload: Record<string, unknown>) => {
@@ -188,7 +267,7 @@ export function StudioApp() {
         webhookUrl,
         tavilyApiKey,
         youtubeApiKey,
-        platforms: selectedPlatforms,
+        platforms: [activePlatform],
         approvedPosts: approvedPosts.slice(0, 15),
       }),
     });
@@ -216,8 +295,8 @@ export function StudioApp() {
           text:
             data.introReply ||
             (lang === "fa"
-              ? `برای «${topicText}» شبکه‌های اجتماعی رو گشتم و این ۳ دغدغه واقعی رو پیدا کردم:`
-              : `I searched across platforms for "${topicText}" and found these 3 real pain points:`),
+              ? `برای «${topicText}» نتایج واقعی رو پیدا کردم و ۳ دغدغه اصلیش رو درآوردم:`
+              : `I searched for "${topicText}" and found these 3 real pain points:`),
           sourceCards: Array.isArray(data.sourceCards) ? data.sourceCards : [],
           painPoints: pains,
           followUpQuestion:
@@ -288,13 +367,11 @@ export function StudioApp() {
       { id: `${Date.now()}-u`, role: "user", text: q },
     ]);
 
-    // First message in a conversation -> run fast multi-platform research + companion intro
     if (messages.length === 0) {
       await runResearch(q);
       return;
     }
 
-    // Check if user says "go ahead / write scenario"
     const wantsScenario =
       /(سناریو|پست|بنویس|آره|اره|بزن|برو سراغ|scenario|write|go ahead|yes)/i.test(
         q
@@ -304,7 +381,6 @@ export function StudioApp() {
       return;
     }
 
-    // Otherwise run conversational companion chat that answers naturally + asks "برم سراغ سناریو؟"
     setLoadingMode("chat");
     try {
       const data = await callStudioApi({
@@ -437,63 +513,29 @@ export function StudioApp() {
     showToastMsg(t.savedToast);
   };
 
-  const resetAll = () => {
-    setMessages([]);
-    setLatestPains([]);
-    setLatestDraft("");
-    setSelectedPain(null);
-    setLastTopic("");
-    setErrorMsg("");
-    setIsEditing(false);
-  };
-
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#050507] text-white">
-      {/* Dynamic iOS Ambient Aura */}
+    <div className="relative min-h-screen overflow-x-hidden bg-[#050507] text-white transition-colors duration-500">
+      {/* Dynamic Per-Platform Ambient Aura */}
       <div
-        className="pointer-events-none fixed inset-x-0 -top-40 z-0 mx-auto h-[440px] max-w-3xl rounded-full opacity-35 blur-[120px] transition-colors duration-700"
+        className="pointer-events-none fixed inset-x-0 -top-44 z-0 mx-auto h-[480px] max-w-4xl rounded-full opacity-40 blur-[130px] transition-all duration-700"
         style={{ backgroundColor: accent }}
       />
 
       {/* iOS Top Glass Navigation */}
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#050507]/75 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5">
           <button
             type="button"
             onClick={resetAll}
-            className="flex items-center gap-2.5 text-start transition active:scale-95"
+            className="flex items-center gap-3 text-start transition active:scale-95"
           >
-            <div
-              className="flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg transition-colors duration-500"
-              style={{
-                background: `linear-gradient(135deg, ${accent}, #09090b)`,
-                boxShadow: `0 8px 24px -6px ${accent}80`,
-              }}
-            >
-              <Sparkles className="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-sm font-extrabold tracking-tight text-white sm:text-base">
-                {t.brand}
-              </h1>
-              <p className="text-[11px] font-medium text-white/50">
-                {t.subtitle}
-              </p>
-            </div>
+            <SignalHuntLogo accent={accent} />
+            <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+              {t.brand}
+            </h1>
           </button>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={resetAll}
-                className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-bold text-white/80 hover:bg-white/10"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span className="hidden sm:inline">{t.newSearch}</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setLang(lang === "fa" ? "en" : "fa")}
@@ -501,15 +543,6 @@ export function StudioApp() {
             >
               <Globe className="h-3.5 w-3.5" style={{ color: accent }} />
               <span>{lang === "fa" ? "EN" : "FA"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPalette(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] transition hover:bg-white/10 active:scale-95"
-              aria-label={t.paletteTitle}
-            >
-              <Palette className="h-4 w-4" style={{ color: accent }} />
             </button>
 
             <button
@@ -547,24 +580,29 @@ export function StudioApp() {
         </div>
       )}
 
-      <main className="relative z-10 mx-auto max-w-3xl px-4 pb-36 pt-5">
-        {/* Multi-Platform Filter Pills */}
-        <div className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-1">
+      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-36 pt-5">
+        {/* Platform Tabs (Switching tab resets chat & shifts entire app theme) */}
+        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1">
           {PLATFORMS.map((p) => {
-            const active = selectedPlatforms.includes(p.id);
+            const active = activePlatform === p.id;
             return (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => togglePlatform(p.id)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                onClick={() => handleSelectPlatformTab(p.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition duration-200 active:scale-95 ${
                   active
-                    ? "text-white shadow-md"
-                    : "border border-white/10 bg-white/[0.04] text-white/60 hover:bg-white/10 hover:text-white"
+                    ? "text-white shadow-lg ring-1 ring-white/25"
+                    : "border border-white/10 bg-white/[0.04] text-white/65 hover:bg-white/10 hover:text-white"
                 }`}
-                style={active ? { backgroundColor: accent } : undefined}
+                style={active ? { backgroundColor: p.themeColor } : undefined}
               >
-                {lang === "fa" ? p.fa : p.en}
+                {p.id !== "all" && (
+                  <PlatformLogo
+                    id={p.id as Exclude<PlatformId, "all">}
+                  />
+                )}
+                <span>{lang === "fa" ? p.fa : p.en}</span>
               </button>
             );
           })}
@@ -578,12 +616,12 @@ export function StudioApp() {
 
         {/* Hero Screen when no messages yet */}
         {messages.length === 0 && loadingMode === "idle" && (
-          <section className="flex flex-col items-center py-8 text-center">
+          <section className="mx-auto flex max-w-3xl flex-col items-center py-8 text-center">
             <div
               className="orb-animate mb-6 h-28 w-28 rounded-full transition-all duration-700"
               style={{
-                background: `radial-gradient(circle at 32% 28%, #ffffffb0 0%, ${accent} 52%, #050507 100%)`,
-                boxShadow: `0 0 80px 12px ${accent}55`,
+                background: `radial-gradient(circle at 32% 28%, #ffffffb0 0%, ${accent} 55%, ${currentTheme.orbSecondary} 100%)`,
+                boxShadow: `0 0 85px 14px ${accent}60`,
               }}
             />
 
@@ -600,7 +638,7 @@ export function StudioApp() {
                   key={s}
                   type="button"
                   onClick={() => handleSendMessage(s)}
-                  className="group flex flex-col justify-between rounded-[24px] border border-white/[0.09] bg-white/[0.04] p-4 text-start backdrop-blur-xl transition hover:border-white/20 hover:bg-white/[0.07] active:scale-[0.98]"
+                  className="group flex flex-col justify-between rounded-[24px] border border-white/[0.09] bg-white/[0.04] p-4 text-start backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
                 >
                   <Sparkles
                     className="mb-3 h-4 w-4 transition-transform group-hover:scale-110"
@@ -616,7 +654,7 @@ export function StudioApp() {
         )}
 
         {/* Conversational iOS Chat Stream */}
-        <div className="space-y-4">
+        <div className="space-y-5">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -628,13 +666,13 @@ export function StudioApp() {
                 <div
                   className="max-w-[85%] rounded-[24px] px-4 py-3 text-xs font-semibold leading-6 text-white shadow-lg sm:text-sm"
                   style={{
-                    background: `linear-gradient(135deg, ${accent}, #1e1b4b)`,
+                    background: `linear-gradient(135deg, ${accent}, ${currentTheme.orbSecondary})`,
                   }}
                 >
                   {msg.text}
                 </div>
               ) : (
-                <div className="space-y-3 rounded-[28px] border border-white/[0.09] bg-white/[0.04] p-4 backdrop-blur-2xl sm:p-5">
+                <div className="space-y-4 rounded-[28px] border border-white/[0.09] bg-white/[0.04] p-4 backdrop-blur-2xl sm:p-6">
                   <div className="flex items-start gap-2.5">
                     <div
                       className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
@@ -647,39 +685,43 @@ export function StudioApp() {
                     </p>
                   </div>
 
-                  {/* 5 Branded Platform Digital Cards */}
+                  {/* 4x2 Branded Platform Digital Cards */}
                   {msg.sourceCards && msg.sourceCards.length > 0 && (
                     <PlatformCards cards={msg.sourceCards} lang={lang} />
                   )}
 
                   {/* Pain Points inside chat */}
                   {msg.painPoints && msg.painPoints.length > 0 && (
-                    <div className="space-y-2.5 pt-1">
+                    <div className="grid gap-3 pt-1 lg:grid-cols-3">
                       {msg.painPoints.map((p, idx) => (
                         <div
                           key={p.id || idx}
-                          className="rounded-2xl border border-white/10 bg-black/40 p-4"
+                          className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/45 p-4"
                         >
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-white sm:text-sm">
-                              {idx + 1}. {p.title}
-                            </span>
-                            {p.source && (
-                              <span className="rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-bold text-white/75">
-                                {p.source}
+                          <div>
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-white sm:text-sm">
+                                {idx + 1}. {p.title}
                               </span>
-                            )}
+                              {p.source && (
+                                <span className="rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-bold text-white/75">
+                                  {p.source}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mb-1.5 text-xs leading-6 text-white/75">
+                              <strong className="text-white/95">
+                                {t.whyHurts}{" "}
+                              </strong>
+                              {p.why_it_hurts}
+                            </p>
+                            <p className="mb-3 text-xs leading-6 text-white/75">
+                              <strong className="text-white/95">
+                                {t.angle}{" "}
+                              </strong>
+                              {p.angle}
+                            </p>
                           </div>
-                          <p className="mb-1.5 text-xs leading-6 text-white/75">
-                            <strong className="text-white/95">
-                              {t.whyHurts}{" "}
-                            </strong>
-                            {p.why_it_hurts}
-                          </p>
-                          <p className="mb-3 text-xs leading-6 text-white/75">
-                            <strong className="text-white/95">{t.angle} </strong>
-                            {p.angle}
-                          </p>
                           <button
                             type="button"
                             onClick={() => handleWriteDraft(p)}
@@ -695,7 +737,7 @@ export function StudioApp() {
                   )}
 
                   {msg.followUpQuestion && (
-                    <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs font-bold text-white/90">
+                    <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs font-bold text-white/90">
                       💬 {msg.followUpQuestion}
                     </p>
                   )}
@@ -716,7 +758,7 @@ export function StudioApp() {
                     </button>
                   )}
 
-                  {/* LinkedIn Draft Card inside chat */}
+                  {/* Draft Card inside chat */}
                   {msg.draft && (
                     <div className="mt-2 rounded-2xl border border-white/10 bg-black/50 p-4">
                       <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
@@ -859,57 +901,6 @@ export function StudioApp() {
           </button>
         </form>
       </div>
-
-      {/* Color Palette iOS Sheet */}
-      {showPalette && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center">
-          <div className="w-full max-w-sm rounded-[32px] border border-white/15 bg-[#101014] p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-white">
-                {t.paletteTitle}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowPalette(false)}
-                className="rounded-full bg-white/10 p-1.5 text-white/70 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mb-5 grid grid-cols-3 gap-2.5">
-              {ACCENT_PRESETS.map((p) => (
-                <button
-                  key={p.hex}
-                  type="button"
-                  onClick={() => setAccent(p.hex)}
-                  className={`flex items-center gap-2 rounded-2xl border p-2.5 text-xs font-bold transition ${
-                    accent.toUpperCase() === p.hex.toUpperCase()
-                      ? "border-white bg-white/10"
-                      : "border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
-                  }`}
-                >
-                  <span
-                    className="h-4 w-4 shrink-0 rounded-full"
-                    style={{ backgroundColor: p.hex }}
-                  />
-                  <span>{p.name}</span>
-                </button>
-              ))}
-            </div>
-
-            <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-bold text-white/90">
-              <span>{t.customColor}</span>
-              <input
-                type="color"
-                value={accent}
-                onChange={(e) => setAccent(e.target.value)}
-                className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent"
-              />
-            </label>
-          </div>
-        </div>
-      )}
 
       {/* History iOS Sheet */}
       {showHistory && (
