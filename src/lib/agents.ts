@@ -15,41 +15,90 @@ async function callOpenAiCompatible(params: {
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
+  modelsListUrl?: string;
 }): Promise<string> {
   let lastError = "";
-  for (const model of params.models) {
+  const tried = new Set<string>();
+  const queue = [...params.models];
+
+  const tryModel = async (model: string): Promise<string | null> => {
+    if (tried.has(model)) return null;
+    tried.add(model);
+    const res = await fetch(params.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${params.apiKey.trim()}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: params.systemPrompt },
+          { role: "user", content: params.userPrompt },
+        ],
+        temperature: params.temperature ?? 0.4,
+        max_tokens: 4096,
+      }),
+      signal: AbortSignal.timeout(18000),
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      const errText = await res.text();
+      throw new Error(`Invalid API Key (${res.status}): ${errText.slice(0, 160)}`);
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      lastError = `${model} (${res.status}): ${errText.slice(0, 160)}`;
+      return null;
+    }
+
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content?.trim() ?? "";
+    return text || null;
+  };
+
+  for (const model of queue) {
     try {
-      const res = await fetch(params.endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${params.apiKey.trim()}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: params.systemPrompt },
-            { role: "user", content: params.userPrompt },
-          ],
-          temperature: params.temperature ?? 0.4,
-          max_tokens: 4096,
-        }),
-        signal: AbortSignal.timeout(18000),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        lastError = `${model} (${res.status}): ${errText.slice(0, 160)}`;
-        continue;
-      }
-
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content?.trim() ?? "";
-      if (text) return text;
+      const out = await tryModel(model);
+      if (out) return out;
     } catch (err) {
+      if (err instanceof Error && err.message.startsWith("Invalid API Key")) {
+        throw err;
+      }
       lastError = err instanceof Error ? err.message : "Network error";
     }
   }
+
+  // Auto-discover available models from provider /models endpoint if hardcoded ones 404'd
+  if (params.modelsListUrl) {
+    try {
+      const mRes = await fetch(params.modelsListUrl, {
+        headers: { Authorization: `Bearer ${params.apiKey.trim()}` },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        const liveIds: string[] = (mData?.data ?? [])
+          .map((m: { id?: string }) => String(m.id ?? ""))
+          .filter(
+            (id: string) =>
+              id &&
+              !id.includes("whisper") &&
+              !id.includes("guard") &&
+              !id.includes("tts") &&
+              !id.includes("playai")
+          );
+        for (const id of liveIds.slice(0, 4)) {
+          const out = await tryModel(id);
+          if (out) return out;
+        }
+      }
+    } catch {
+      // ignore discovery error
+    }
+  }
+
   throw new Error(lastError || "All models failed");
 }
 
@@ -107,8 +156,14 @@ async function callAi(params: {
   if (params.provider === "groq") {
     return callOpenAiCompatible({
       endpoint: "https://api.groq.com/openai/v1/chat/completions",
+      modelsListUrl: "https://api.groq.com/openai/v1/models",
       apiKey: params.apiKey,
-      models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+      models: [
+        "llama-3.3-70b-versatile",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "openai/gpt-oss-120b",
+        "qwen/qwen3-32b",
+      ],
       systemPrompt: params.systemPrompt,
       userPrompt: params.userPrompt,
       temperature: params.temperature,
