@@ -9,6 +9,7 @@ export type PlatformId =
   | "google";
 
 export interface ResearchSnippet {
+  platformId: Exclude<PlatformId, "all">;
   platform: string;
   title: string;
   content: string;
@@ -24,6 +25,30 @@ const SITE_FILTERS: Record<Exclude<PlatformId, "all" | "google">, string> = {
   youtube: "site:youtube.com",
 };
 
+const PLATFORM_LABELS: Record<Exclude<PlatformId, "all">, string> = {
+  linkedin: "LinkedIn",
+  reddit: "Reddit",
+  x: "X / Twitter",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  google: "Google",
+};
+
+function detectPlatformFromUrl(
+  url: string,
+  fallback: Exclude<PlatformId, "all">
+): Exclude<PlatformId, "all"> {
+  const u = url.toLowerCase();
+  if (u.includes("linkedin.com")) return "linkedin";
+  if (u.includes("reddit.com")) return "reddit";
+  if (u.includes("x.com") || u.includes("twitter.com")) return "x";
+  if (u.includes("instagram.com")) return "instagram";
+  if (u.includes("tiktok.com")) return "tiktok";
+  if (u.includes("youtube.com") || u.includes("youtu.be")) return "youtube";
+  return fallback;
+}
+
 /**
  * 100% Free Forever: Reddit Public JSON Search (no API key required)
  */
@@ -34,7 +59,7 @@ async function searchRedditFree(topic: string): Promise<ResearchSnippet[]> {
     )}&sort=relevance&limit=6`;
     const res = await fetch(url, {
       headers: { "User-Agent": "PainPointStudio/1.0" },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(5500),
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -52,9 +77,10 @@ async function searchRedditFree(topic: string): Promise<ResearchSnippet[]> {
           const p = c.data;
           if (!p?.title) return null;
           return {
-            platform: `Reddit (${p.subreddit_name_prefixed ?? "r/all"})`,
+            platformId: "reddit" as const,
+            platform: p.subreddit_name_prefixed ?? "Reddit",
             title: p.title,
-            content: (p.selftext || p.title).slice(0, 400),
+            content: (p.selftext || p.title).slice(0, 280),
             url: `https://reddit.com${p.permalink ?? ""}`,
           };
         }
@@ -77,7 +103,7 @@ async function searchYouTubeFree(
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&q=${encodeURIComponent(
       topic
     )}&key=${encodeURIComponent(youtubeApiKey.trim())}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(5500) });
     if (!res.ok) return [];
     const data = await res.json();
     return (data.items ?? []).map(
@@ -85,9 +111,10 @@ async function searchYouTubeFree(
         id?: { videoId?: string };
         snippet?: { title?: string; description?: string };
       }) => ({
+        platformId: "youtube" as const,
         platform: "YouTube",
         title: item.snippet?.title ?? "",
-        content: item.snippet?.description ?? "",
+        content: (item.snippet?.description ?? "").slice(0, 260),
         url: `https://youtube.com/watch?v=${item.id?.videoId ?? ""}`,
       })
     );
@@ -96,13 +123,11 @@ async function searchYouTubeFree(
   }
 }
 
-/**
- * Tavily Multi-Platform Search (if Tavily key provided)
- */
 async function searchTavily(
   query: string,
-  platformLabel: string,
-  tavilyApiKey: string
+  fallbackPlatform: Exclude<PlatformId, "all">,
+  tavilyApiKey: string,
+  maxResults = 6
 ): Promise<ResearchSnippet[]> {
   try {
     const res = await fetch("https://api.tavily.com/search", {
@@ -112,32 +137,34 @@ async function searchTavily(
         api_key: tavilyApiKey.trim(),
         query,
         search_depth: "basic",
-        max_results: 6,
+        max_results: maxResults,
         include_answer: false,
       }),
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(8500),
     });
     if (!res.ok) return [];
     const data = await res.json();
     return (data.results ?? []).map(
-      (r: { title?: string; content?: string; url?: string }) => ({
-        platform: platformLabel,
-        title: r.title ?? "",
-        content: (r.content ?? "").slice(0, 450),
-        url: r.url ?? "",
-      })
+      (r: { title?: string; content?: string; url?: string }) => {
+        const url = r.url ?? "";
+        const pid = detectPlatformFromUrl(url, fallbackPlatform);
+        return {
+          platformId: pid,
+          platform: PLATFORM_LABELS[pid],
+          title: r.title ?? "",
+          content: (r.content ?? "").slice(0, 280),
+          url,
+        };
+      }
     );
   } catch {
     return [];
   }
 }
 
-/**
- * 100% Free Forever: DuckDuckGo HTML fallback when no Tavily key is set
- */
 async function searchDuckDuckGoFree(
   query: string,
-  platformLabel: string
+  fallbackPlatform: Exclude<PlatformId, "all">
 ): Promise<ResearchSnippet[]> {
   try {
     const res = await fetch(
@@ -147,7 +174,7 @@ async function searchDuckDuckGoFree(
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         },
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(5500),
       }
     );
     if (!res.ok) return [];
@@ -156,13 +183,16 @@ async function searchDuckDuckGoFree(
     const regex =
       /<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
     let m: RegExpExecArray | null;
-    while ((m = regex.exec(html)) !== null && snippets.length < 5) {
+    while ((m = regex.exec(html)) !== null && snippets.length < 6) {
       const clean = (s: string) => s.replace(/<[^>]+>/g, "").trim();
+      const url = m[1];
+      const pid = detectPlatformFromUrl(url, fallbackPlatform);
       snippets.push({
-        platform: platformLabel,
+        platformId: pid,
+        platform: PLATFORM_LABELS[pid],
         title: clean(m[2]),
-        content: clean(m[3]),
-        url: m[1],
+        content: clean(m[3]).slice(0, 280),
+        url,
       });
     }
     return snippets;
@@ -171,54 +201,78 @@ async function searchDuckDuckGoFree(
   }
 }
 
+/**
+ * In "All" mode, pick 1 from each distinct platform first so cards are a rich mix
+ * (e.g., 1 LinkedIn, 1 Reddit, 1 X, 1 YouTube, 1 Instagram/TikTok/Google).
+ */
+function pickDiverseTop5(snippets: ResearchSnippet[]): ResearchSnippet[] {
+  const valid = snippets.filter((s) => s.url && s.title);
+  const seenUrls = new Set<string>();
+  const usedPlatforms = new Set<string>();
+  const diverse: ResearchSnippet[] = [];
+
+  for (const s of valid) {
+    if (seenUrls.has(s.url)) continue;
+    if (!usedPlatforms.has(s.platformId)) {
+      usedPlatforms.add(s.platformId);
+      seenUrls.add(s.url);
+      diverse.push(s);
+      if (diverse.length === 5) return diverse;
+    }
+  }
+
+  for (const s of valid) {
+    if (seenUrls.has(s.url)) continue;
+    seenUrls.add(s.url);
+    diverse.push(s);
+    if (diverse.length === 5) break;
+  }
+
+  return diverse;
+}
+
 export async function runMultiPlatformResearch(params: {
   topic: string;
   platforms: PlatformId[];
   tavilyApiKey?: string;
   youtubeApiKey?: string;
-}): Promise<ResearchSnippet[]> {
+}): Promise<{ snippets: ResearchSnippet[]; sourceCards: ResearchSnippet[] }> {
   const { topic, platforms, tavilyApiKey, youtubeApiKey } = params;
   const useAll = platforms.includes("all") || platforms.length === 0;
   const hasTavily = Boolean(tavilyApiKey?.trim());
 
   const tasks: Promise<ResearchSnippet[]>[] = [];
 
-  // Always include free Reddit if all or reddit selected
   if (useAll || platforms.includes("reddit")) {
     tasks.push(searchRedditFree(topic));
   }
 
-  // YouTube Data API if key provided
   if ((useAll || platforms.includes("youtube")) && youtubeApiKey?.trim()) {
     tasks.push(searchYouTubeFree(topic, youtubeApiKey));
   }
 
   if (useAll) {
-    const querySocialA = `(site:linkedin.com/posts OR site:x.com OR site:twitter.com) ${topic}`;
-    const querySocialB = `(site:instagram.com OR site:tiktok.com OR site:youtube.com) ${topic}`;
-    const queryGoogle = `${topic} مشکلات چالش ها سوالات`;
+    const qLinkedInX = `(site:linkedin.com/posts OR site:x.com OR site:twitter.com) ${topic}`;
+    const qSocial = `(site:instagram.com OR site:tiktok.com OR site:youtube.com) ${topic}`;
+    const qGoogle = `${topic}`;
 
     if (hasTavily) {
-      tasks.push(searchTavily(querySocialA, "LinkedIn / X", tavilyApiKey!));
-      tasks.push(
-        searchTavily(querySocialB, "Instagram / TikTok / YouTube", tavilyApiKey!)
-      );
-      tasks.push(searchTavily(queryGoogle, "Google Search", tavilyApiKey!));
+      tasks.push(searchTavily(qLinkedInX, "x", tavilyApiKey!, 6));
+      tasks.push(searchTavily(qSocial, "instagram", tavilyApiKey!, 6));
+      tasks.push(searchTavily(qGoogle, "google", tavilyApiKey!, 5));
     } else {
-      tasks.push(searchDuckDuckGoFree(querySocialA, "LinkedIn / X"));
-      tasks.push(searchDuckDuckGoFree(topic, "Web / Google"));
+      tasks.push(searchDuckDuckGoFree(qLinkedInX, "x"));
+      tasks.push(searchDuckDuckGoFree(qGoogle, "google"));
     }
   } else {
     for (const p of platforms) {
       if (p === "reddit" || p === "all") continue;
       if (p === "youtube" && youtubeApiKey?.trim()) continue;
-      const query =
-        p === "google" ? topic : `${SITE_FILTERS[p]} ${topic}`;
-      const label = p.toUpperCase();
+      const query = p === "google" ? topic : `${SITE_FILTERS[p]} ${topic}`;
       tasks.push(
         hasTavily
-          ? searchTavily(query, label, tavilyApiKey!)
-          : searchDuckDuckGoFree(query, label)
+          ? searchTavily(query, p, tavilyApiKey!, 6)
+          : searchDuckDuckGoFree(query, p)
       );
     }
   }
@@ -230,5 +284,13 @@ export async function runMultiPlatformResearch(params: {
       combined.push(...r.value);
     }
   }
-  return combined.slice(0, 18);
+
+  const sourceCards = useAll
+    ? pickDiverseTop5(combined)
+    : combined.filter((s) => s.url && s.title).slice(0, 5);
+
+  return {
+    snippets: combined.slice(0, 18),
+    sourceCards,
+  };
 }

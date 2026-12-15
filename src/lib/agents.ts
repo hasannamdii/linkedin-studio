@@ -1,10 +1,57 @@
 import type { ResearchSnippet } from "./research";
 
-const FALLBACK_MODELS = [
+export type AiProvider = "groq" | "openrouter" | "gemini";
+
+const GEMINI_MODELS = [
   "gemini-2.5-flash",
   "gemini-2.5-flash-lite",
   "gemini-2.0-flash",
 ];
+
+async function callOpenAiCompatible(params: {
+  endpoint: string;
+  apiKey: string;
+  models: string[];
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+}): Promise<string> {
+  let lastError = "";
+  for (const model of params.models) {
+    try {
+      const res = await fetch(params.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${params.apiKey.trim()}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: params.systemPrompt },
+            { role: "user", content: params.userPrompt },
+          ],
+          temperature: params.temperature ?? 0.4,
+          max_tokens: 4096,
+        }),
+        signal: AbortSignal.timeout(18000),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        lastError = `${model} (${res.status}): ${errText.slice(0, 160)}`;
+        continue;
+      }
+
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content?.trim() ?? "";
+      if (text) return text;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network error";
+    }
+  }
+  throw new Error(lastError || "All models failed");
+}
 
 async function callGeminiFast(params: {
   apiKey: string;
@@ -13,8 +60,7 @@ async function callGeminiFast(params: {
   temperature?: number;
 }): Promise<string> {
   let lastError = "";
-
-  for (const model of FALLBACK_MODELS) {
+  for (const model of GEMINI_MODELS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
     )}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
@@ -34,14 +80,9 @@ async function callGeminiFast(params: {
         signal: AbortSignal.timeout(20000),
       });
 
-      if (res.status === 429 || res.status === 404) {
-        lastError = `Model ${model} returned ${res.status}`;
-        continue;
-      }
-
       if (!res.ok) {
         const errText = await res.text();
-        lastError = `Gemini (${res.status}): ${errText.slice(0, 180)}`;
+        lastError = `Gemini ${model} (${res.status}): ${errText.slice(0, 160)}`;
         continue;
       }
 
@@ -53,18 +94,53 @@ async function callGeminiFast(params: {
       lastError = err instanceof Error ? err.message : "Network error";
     }
   }
-
   throw new Error(lastError || "All Gemini models failed");
 }
 
-/**
- * Single-call ultra-fast Scout + Pain-Point + Companion Reply (~2-4 seconds total!)
- */
+async function callAi(params: {
+  provider: AiProvider;
+  apiKey: string;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+}): Promise<string> {
+  if (params.provider === "groq") {
+    return callOpenAiCompatible({
+      endpoint: "https://api.groq.com/openai/v1/chat/completions",
+      apiKey: params.apiKey,
+      models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      temperature: params.temperature,
+    });
+  }
+  if (params.provider === "openrouter") {
+    return callOpenAiCompatible({
+      endpoint: "https://openrouter.ai/api/v1/chat/completions",
+      apiKey: params.apiKey,
+      models: [
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "google/gemini-2.0-flash-exp:free",
+      ],
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      temperature: params.temperature,
+    });
+  }
+  return callGeminiFast({
+    apiKey: params.apiKey,
+    systemPrompt: params.systemPrompt,
+    userPrompt: params.userPrompt,
+    temperature: params.temperature,
+  });
+}
+
 export async function runFastResearchAndReply(params: {
   topic: string;
   lang: "fa" | "en";
   snippets: ResearchSnippet[];
-  geminiApiKey: string;
+  provider: AiProvider;
+  apiKey: string;
 }) {
   const formattedSnippets =
     params.snippets.length > 0
@@ -77,8 +153,9 @@ export async function runFastResearchAndReply(params: {
           .join("\n\n")
       : `No external snippets; use real-world domain insights for: ${params.topic}`;
 
-  const raw = await callGeminiFast({
-    apiKey: params.geminiApiKey,
+  const raw = await callAi({
+    provider: params.provider,
+    apiKey: params.apiKey,
     temperature: 0.35,
     systemPrompt: `You are a fast, sharp, friendly Multi-Platform Content Strategist & Companion.
 1. Automatically detect the user's profession, job, or topic.
@@ -140,15 +217,17 @@ export async function runCompanionChat(params: {
   message: string;
   lang: "fa" | "en";
   history: { role: "user" | "assistant"; text: string }[];
-  geminiApiKey: string;
+  provider: AiProvider;
+  apiKey: string;
 }) {
   const historyText = params.history
     .slice(-6)
     .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`)
     .join("\n");
 
-  return callGeminiFast({
-    apiKey: params.geminiApiKey,
+  return callAi({
+    provider: params.provider,
+    apiKey: params.apiKey,
     temperature: 0.6,
     systemPrompt: `You are a sharp, friendly, fast Content & Business Companion.
 ${
@@ -172,7 +251,8 @@ export async function runDirectWriterAgent(params: {
   currentDraft?: string;
   feedback?: string;
   approvedPosts?: { date?: string; painTitle?: string; topic?: string }[];
-  geminiApiKey: string;
+  provider: AiProvider;
+  apiKey: string;
 }) {
   const approvedSummary =
     (params.approvedPosts ?? [])
@@ -194,14 +274,15 @@ export async function runDirectWriterAgent(params: {
     userPrompt = `mode: new_draft\n${langRule}\nTopic / Profession: ${params.topic}\nPain Point:\nTitle: ${sp.title ?? params.topic}\nDetails: ${sp.why_it_hurts ?? ""}\nAngle: ${sp.angle ?? ""}\n\nPreviously Approved (DO NOT REPEAT):\n${approvedSummary}`;
   }
 
-  return callGeminiFast({
-    apiKey: params.geminiApiKey,
+  return callAi({
+    provider: params.provider,
+    apiKey: params.apiKey,
     temperature: 0.7,
     systemPrompt: `You are an elite Personal Brand Ghostwriter & Content Scenario Strategist. Automatically adapt your persona, examples, and domain expertise to match the user's exact profession/topic.
 Rules:
 1. Sound like a seasoned peer in THAT exact field — never like a generic ad agency or robotic AI.
 2. NO clichés («محتوا پادشاه است», «در دنیای امروز», «راز موفقیت»). Use 0 to 2 emojis max.
-3. For new_draft: Output 1) Practical Solution & Execution Scenario tailored to their job, 2) 3 sharp opening hooks (قلاب ۱، قلاب ۲، قلاب ۳ or Hook 1-3), and 3) 1 complete LinkedIn/Social post (700-1,500 chars) ending with a natural question.
+3. For new_draft: Output 1) Practical Solution & Execution Scenario tailored to their job, 2) 3 sharp opening hooks (قلاب ۱، قلاب ۲، قلاب ۳ or Hook 1-3), and 3) 1 complete LinkedIn/Social post (700-1,600 chars) ending with a natural question.
 4. Output clean PLAIN TEXT only (no Markdown bold **, no # headers).`,
     userPrompt,
   });

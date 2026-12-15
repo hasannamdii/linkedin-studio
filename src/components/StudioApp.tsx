@@ -20,7 +20,9 @@ import {
   Zap,
 } from "lucide-react";
 import { COPY, type Lang } from "@/lib/i18n";
-import type { PlatformId } from "@/lib/research";
+import type { PlatformId, ResearchSnippet } from "@/lib/research";
+import type { AiProvider } from "@/lib/agents";
+import { PlatformCards } from "@/components/PlatformCards";
 
 interface PainPoint {
   id: number;
@@ -34,6 +36,7 @@ interface ChatItem {
   id: string;
   role: "user" | "assistant";
   text: string;
+  sourceCards?: ResearchSnippet[];
   painPoints?: PainPoint[];
   followUpQuestion?: string;
   draft?: string;
@@ -76,8 +79,9 @@ export function StudioApp() {
   const [lang, setLang] = useState<Lang>("fa");
   const [accent, setAccent] = useState<string>("#7C3AED");
   const [engine, setEngine] = useState<"direct" | "n8n">("direct");
+  const [aiProvider, setAiProvider] = useState<AiProvider>("groq");
   const [webhookUrl, setWebhookUrl] = useState<string>(DEFAULT_WEBHOOK);
-  const [geminiApiKey, setGeminiApiKey] = useState<string>("");
+  const [aiApiKey, setAiApiKey] = useState<string>("");
   const [tavilyApiKey, setTavilyApiKey] = useState<string>("");
   const [youtubeApiKey, setYoutubeApiKey] = useState<string>("");
   const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([
@@ -114,7 +118,8 @@ export function StudioApp() {
       const savedLang = localStorage.getItem("studio_lang") as Lang | null;
       const savedWebhook = localStorage.getItem("studio_webhook");
       const savedEngine = localStorage.getItem("studio_engine");
-      const savedGemini = localStorage.getItem("studio_gemini_key");
+      const savedProvider = localStorage.getItem("studio_provider") as AiProvider | null;
+      const savedAiKey = localStorage.getItem("studio_ai_key") || localStorage.getItem("studio_gemini_key");
       const savedTavily = localStorage.getItem("studio_tavily_key");
       const savedYoutube = localStorage.getItem("studio_youtube_key");
       const savedHistory = localStorage.getItem("studio_history");
@@ -124,7 +129,9 @@ export function StudioApp() {
       if (savedWebhook) setWebhookUrl(savedWebhook);
       if (savedEngine === "direct" || savedEngine === "n8n")
         setEngine(savedEngine);
-      if (savedGemini) setGeminiApiKey(savedGemini);
+      if (savedProvider === "groq" || savedProvider === "openrouter" || savedProvider === "gemini")
+        setAiProvider(savedProvider);
+      if (savedAiKey) setAiApiKey(savedAiKey);
       if (savedTavily) setTavilyApiKey(savedTavily);
       if (savedYoutube) setYoutubeApiKey(savedYoutube);
       if (savedHistory) setApprovedPosts(JSON.parse(savedHistory));
@@ -176,8 +183,9 @@ export function StudioApp() {
         ...payload,
         lang,
         engine,
+        aiProvider,
+        aiApiKey,
         webhookUrl,
-        geminiApiKey,
         tavilyApiKey,
         youtubeApiKey,
         platforms: selectedPlatforms,
@@ -210,6 +218,7 @@ export function StudioApp() {
             (lang === "fa"
               ? `برای «${topicText}» شبکه‌های اجتماعی رو گشتم و این ۳ دغدغه واقعی رو پیدا کردم:`
               : `I searched across platforms for "${topicText}" and found these 3 real pain points:`),
+          sourceCards: Array.isArray(data.sourceCards) ? data.sourceCards : [],
           painPoints: pains,
           followUpQuestion:
             data.followUpQuestion ||
@@ -417,7 +426,8 @@ export function StudioApp() {
     try {
       localStorage.setItem("studio_webhook", webhookUrl.trim());
       localStorage.setItem("studio_engine", engine);
-      localStorage.setItem("studio_gemini_key", geminiApiKey.trim());
+      localStorage.setItem("studio_provider", aiProvider);
+      localStorage.setItem("studio_ai_key", aiApiKey.trim());
       localStorage.setItem("studio_tavily_key", tavilyApiKey.trim());
       localStorage.setItem("studio_youtube_key", youtubeApiKey.trim());
     } catch {
@@ -636,6 +646,11 @@ export function StudioApp() {
                       {msg.text}
                     </p>
                   </div>
+
+                  {/* 5 Branded Platform Digital Cards */}
+                  {msg.sourceCards && msg.sourceCards.length > 0 && (
+                    <PlatformCards cards={msg.sourceCards} lang={lang} />
+                  )}
 
                   {/* Pain Points inside chat */}
                   {msg.painPoints && msg.painPoints.length > 0 && (
@@ -1028,14 +1043,46 @@ export function StudioApp() {
               <div className="space-y-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-white/80">
-                    Google Gemini API Key *
+                    {lang === "fa"
+                      ? "ارائه‌دهنده هوش مصنوعی رایگان"
+                      : "Free AI Provider"}
+                  </label>
+                  <select
+                    value={aiProvider}
+                    onChange={(e) =>
+                      setAiProvider(e.target.value as AiProvider)
+                    }
+                    className="w-full rounded-2xl border border-white/15 bg-black/70 px-3.5 py-2.5 text-xs text-white outline-none focus:border-white/40"
+                  >
+                    <option value="groq">
+                      Groq (پیشنهادی: ۱۴,۴۰۰/روز رایگان • زیر ۱ ثانیه)
+                    </option>
+                    <option value="openrouter">
+                      OpenRouter (:free مدل‌های رایگان)
+                    </option>
+                    <option value="gemini">Google Gemini</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-white/80">
+                    {aiProvider === "groq"
+                      ? "Groq API Key (console.groq.com) *"
+                      : aiProvider === "openrouter"
+                      ? "OpenRouter API Key *"
+                      : "Google Gemini API Key *"}
                   </label>
                   <input
                     type="password"
                     dir="ltr"
-                    value={geminiApiKey}
-                    onChange={(e) => setGeminiApiKey(e.target.value)}
-                    placeholder="AIza..."
+                    value={aiApiKey}
+                    onChange={(e) => setAiApiKey(e.target.value)}
+                    placeholder={
+                      aiProvider === "groq"
+                        ? "gsk_..."
+                        : aiProvider === "openrouter"
+                        ? "sk-or-..."
+                        : "AIza..."
+                    }
                     className="w-full rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-left text-xs text-white outline-none focus:border-white/40"
                   />
                 </div>

@@ -4,6 +4,7 @@ import {
   runFastResearchAndReply,
   runCompanionChat,
   runDirectWriterAgent,
+  type AiProvider,
 } from "@/lib/agents";
 
 const DEFAULT_WEBHOOK =
@@ -13,72 +14,23 @@ const DEFAULT_WEBHOOK =
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const geminiApiKey = String(
-      body.geminiApiKey || process.env.GEMINI_API_KEY || ""
+    const provider: AiProvider =
+      body.aiProvider === "groq" || body.aiProvider === "openrouter"
+        ? body.aiProvider
+        : process.env.GROQ_API_KEY
+        ? "groq"
+        : "gemini";
+
+    const apiKey = String(
+      body.aiApiKey ||
+        body.geminiApiKey ||
+        (provider === "groq"
+          ? process.env.GROQ_API_KEY
+          : provider === "openrouter"
+          ? process.env.OPENROUTER_API_KEY
+          : process.env.GEMINI_API_KEY) ||
+        ""
     ).trim();
-
-    // Auto-use ultra-fast Direct Engine whenever Gemini key is available unless explicitly forced to n8n
-    const useN8n = body.engine === "n8n" && !geminiApiKey;
-
-    if (useN8n) {
-      const webhookUrl = String(body.webhookUrl || DEFAULT_WEBHOOK).trim();
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: body.action === "chat" ? "research" : body.action,
-          topic: body.topic || body.message,
-          lang: body.lang,
-          platforms: body.platforms,
-          selectedPain: body.selectedPain,
-          currentDraft: body.currentDraft,
-          feedback: body.feedback,
-          approvedPosts: body.approvedPosts,
-        }),
-      });
-
-      const text = await res.text();
-      let data: Record<string, unknown> = {};
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { raw: text };
-      }
-      if (!res.ok) {
-        return NextResponse.json(
-          {
-            error:
-              (data?.message as string) || `n8n returned HTTP ${res.status}`,
-          },
-          { status: res.status }
-        );
-      }
-      return NextResponse.json({
-        ...data,
-        introReply:
-          data.introReply ||
-          (body.lang === "en"
-            ? "Here are the top 3 real pain points I found across social platforms:"
-            : "این ۳ تا دغدغه واقعی رو از بین بحث‌های شبکه‌های اجتماعی پیدا کردم:"),
-        followUpQuestion:
-          data.followUpQuestion ||
-          (body.lang === "en"
-            ? "Should I go ahead and write the scenario & post?"
-            : "آقا برم سراغ نوشتن سناریو؟ کدوم یکی رو بریم؟"),
-      });
-    }
-
-    if (!geminiApiKey) {
-      return NextResponse.json(
-        {
-          error:
-            body.lang === "en"
-              ? "Please enter your free Google Gemini API Key in Settings (gear icon)."
-              : "لطفاً کلید رایگان Google Gemini API را در تنظیمات (آیکون چرخ‌دنده) وارد کنید.",
-        },
-        { status: 400 }
-      );
-    }
 
     const tavilyApiKey = String(
       body.tavilyApiKey || process.env.TAVILY_API_KEY || ""
@@ -88,12 +40,91 @@ export async function POST(req: NextRequest) {
     ).trim();
     const lang = body.lang === "en" ? "en" : "fa";
 
+    const useN8n = body.engine === "n8n" && !apiKey;
+
+    if (useN8n) {
+      const webhookUrl = String(body.webhookUrl || DEFAULT_WEBHOOK).trim();
+      // Run fast local research in parallel so we always get the 5 branded sourceCards!
+      const platforms: PlatformId[] = Array.isArray(body.platforms)
+        ? body.platforms
+        : ["all"];
+
+      const [n8nRes, researchRes] = await Promise.all([
+        fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: body.action === "chat" ? "research" : body.action,
+            topic: body.topic || body.message,
+            lang,
+            platforms,
+            selectedPain: body.selectedPain,
+            currentDraft: body.currentDraft,
+            feedback: body.feedback,
+            approvedPosts: body.approvedPosts,
+          }),
+        }),
+        body.action === "research"
+          ? runMultiPlatformResearch({
+              topic: String(body.topic ?? ""),
+              platforms,
+              tavilyApiKey,
+              youtubeApiKey,
+            })
+          : Promise.resolve({ snippets: [], sourceCards: [] }),
+      ]);
+
+      const text = await n8nRes.text();
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { raw: text };
+      }
+      if (!n8nRes.ok) {
+        return NextResponse.json(
+          {
+            error:
+              (data?.message as string) || `n8n returned HTTP ${n8nRes.status}`,
+          },
+          { status: n8nRes.status }
+        );
+      }
+      return NextResponse.json({
+        ...data,
+        sourceCards: researchRes.sourceCards,
+        introReply:
+          data.introReply ||
+          (lang === "en"
+            ? "Here are 5 top posts & the 3 real pain points I found:"
+            : "این ۵ پست واقعی رو از شبکه‌های اجتماعی پیدا کردم و ۳ دغدغه اصلیش رو درآوردم:"),
+        followUpQuestion:
+          data.followUpQuestion ||
+          (lang === "en"
+            ? "Should I go ahead and write the scenario & post?"
+            : "آقا برم سراغ نوشتن سناریو؟ کدوم یکی رو بریم؟"),
+      });
+    }
+
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          error:
+            lang === "en"
+              ? "Please enter a free API key (Groq recommended: 14,400/day free, or OpenRouter / Gemini) in Settings."
+              : "لطفاً در تنظیمات (آیکون چرخ‌دنده) یک کلید رایگان وارد کنید — پیشنهاد ویژه: Groq (رایگان، ۱۴,۴۰۰ درخواست در روز و سرعت زیر ۱ ثانیه!).",
+        },
+        { status: 400 }
+      );
+    }
+
     if (body.action === "chat") {
       const reply = await runCompanionChat({
         message: String(body.message ?? body.topic ?? ""),
         lang,
         history: Array.isArray(body.history) ? body.history : [],
-        geminiApiKey,
+        provider,
+        apiKey,
       });
       return NextResponse.json({ ok: true, reply });
     }
@@ -102,7 +133,7 @@ export async function POST(req: NextRequest) {
       const platforms: PlatformId[] = Array.isArray(body.platforms)
         ? body.platforms
         : ["all"];
-      const snippets = await runMultiPlatformResearch({
+      const { snippets, sourceCards } = await runMultiPlatformResearch({
         topic: String(body.topic ?? ""),
         platforms,
         tavilyApiKey,
@@ -113,12 +144,14 @@ export async function POST(req: NextRequest) {
         topic: String(body.topic ?? ""),
         lang,
         snippets,
-        geminiApiKey,
+        provider,
+        apiKey,
       });
 
       return NextResponse.json({
         ok: true,
         ...result,
+        sourceCards,
         sourcesScanned: snippets.length,
       });
     }
@@ -138,7 +171,8 @@ export async function POST(req: NextRequest) {
       currentDraft: body.currentDraft,
       feedback: body.feedback,
       approvedPosts: body.approvedPosts,
-      geminiApiKey,
+      provider,
+      apiKey,
     });
 
     return NextResponse.json({ ok: true, draft });
