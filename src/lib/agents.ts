@@ -1,41 +1,66 @@
 import type { ResearchSnippet } from "./research";
 
-async function callGemini(params: {
+const FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+];
+
+async function callGeminiFast(params: {
   apiKey: string;
-  model?: string;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
 }): Promise<string> {
-  const model = params.model || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
+  let lastError = "";
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: params.systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
-      generationConfig: {
-        temperature: params.temperature ?? 0.4,
-        maxOutputTokens: 8192,
-      },
-    }),
-    signal: AbortSignal.timeout(25000),
-  });
+  for (const model of FALLBACK_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(params.apiKey.trim())}`;
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 200)}`);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: params.systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+          generationConfig: {
+            temperature: params.temperature ?? 0.4,
+            maxOutputTokens: 4096,
+          },
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (res.status === 429 || res.status === 404) {
+        lastError = `Model ${model} returned ${res.status}`;
+        continue;
+      }
+
+      if (!res.ok) {
+        const errText = await res.text();
+        lastError = `Gemini (${res.status}): ${errText.slice(0, 180)}`;
+        continue;
+      }
+
+      const data = await res.json();
+      const text =
+        data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+      if (text) return text;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network error";
+    }
   }
 
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+  throw new Error(lastError || "All Gemini models failed");
 }
 
-export async function runDirectResearchAgents(params: {
+/**
+ * Single-call ultra-fast Scout + Pain-Point + Companion Reply (~2-4 seconds total!)
+ */
+export async function runFastResearchAndReply(params: {
   topic: string;
   lang: "fa" | "en";
   snippets: ResearchSnippet[];
@@ -44,50 +69,99 @@ export async function runDirectResearchAgents(params: {
   const formattedSnippets =
     params.snippets.length > 0
       ? params.snippets
+          .slice(0, 12)
           .map(
             (s, i) =>
-              `[${i + 1}] [${s.platform}] ${s.title}\n${s.content}\n${s.url}`
+              `[${i + 1}] [${s.platform}] ${s.title}\n${s.content.slice(0, 260)}`
           )
           .join("\n\n")
-      : `No external snippets found; analyze real-world challenges for: ${params.topic}`;
+      : `No external snippets; use real-world domain insights for: ${params.topic}`;
 
-  // Agent 1: Multi-Platform Scout
-  const scoutDigest = await callGemini({
+  const raw = await callGeminiFast({
     apiKey: params.geminiApiKey,
-    temperature: 0.2,
-    systemPrompt:
-      "You are a sharp Multi-Platform Pain-Point Scout (covering LinkedIn, Reddit, X, Instagram, TikTok, YouTube, and Google Search). Filter out ads and generic fluff. Extract ONLY real frustrations, recurring business/work bottlenecks, unanswered questions, and concrete debates. Keep track of which platform each insight came from.",
-    userPrompt: `Topic / Profession: ${params.topic}\n\nRaw Snippets:\n${formattedSnippets}`,
-  });
-
-  // Agent 2: Profession-Adaptive Pain & Solution Analyst
-  const analystRaw = await callGemini({
-    apiKey: params.geminiApiKey,
-    temperature: 0.3,
-    systemPrompt: `You are a Senior Industry Strategist & Pain-Point Analyst. Automatically detect the user's profession or niche from their topic. Analyze the multi-platform digest from Agent 1 and extract the Top 3 deepest, most specific pain points + practical solutions tailored strictly to THAT profession.
+    temperature: 0.35,
+    systemPrompt: `You are a fast, sharp, friendly Multi-Platform Content Strategist & Companion.
+1. Automatically detect the user's profession, job, or topic.
+2. Give a warm, smart 2-sentence conversational reply ("introReply") directly answering what they said.
+3. Extract the Top 3 deepest, most specific pain points & practical solutions ("painPoints") from the research snippets tailored strictly to THAT job.
+4. End with a friendly question ("followUpQuestion") asking: ${
+      params.lang === "en"
+        ? '"Should I go ahead and write the scenario & post for one of these? Just tap one or tell me!"'
+        : '"آقا برم سراغ نوشتن سناریو و پست؟ کدوم درد رو بریم یا نظر دیگه‌ای داری؟"'
+    }
 ${
   params.lang === "en"
-    ? "Write values in crisp English."
-    : "Write values in crisp, natural Persian."
+    ? "Write all JSON string values in crisp modern English."
+    : "Write all JSON string values in natural conversational Persian."
 }
 Return STRICT JSON ONLY:
-{"pain_points": [{"id": 1, "source": "Reddit / LinkedIn / ...", "title": "...", "why_it_hurts": "...", "angle": "..."}]}`,
-    userPrompt: `Topic: ${params.topic}\n\nScout Digest:\n${scoutDigest}`,
+{
+  "introReply": "...",
+  "painPoints": [
+    {"id": 1, "source": "Reddit / LinkedIn / ...", "title": "...", "why_it_hurts": "...", "angle": "..."}
+  ],
+  "followUpQuestion": "..."
+}`,
+    userPrompt: `User Message / Job: ${params.topic}\n\nMulti-Platform Snippets:\n${formattedSnippets}`,
   });
 
   try {
-    const cleaned = analystRaw
+    const cleaned = raw
       .replace(/```json/gi, "")
       .replace(/```/g, "")
       .trim();
     const match = cleaned.match(/\{[\s\S]*\}/);
     const parsed = JSON.parse(match ? match[0] : cleaned);
-    return Array.isArray(parsed?.pain_points)
-      ? parsed.pain_points.slice(0, 3)
-      : [];
+    return {
+      introReply: String(parsed?.introReply ?? ""),
+      painPoints: Array.isArray(parsed?.painPoints)
+        ? parsed.painPoints.slice(0, 3)
+        : [],
+      followUpQuestion: String(
+        parsed?.followUpQuestion ??
+          (params.lang === "en"
+            ? "Should I go ahead and write the scenario?"
+            : "آقا برم سراغ سناریو؟")
+      ),
+    };
   } catch {
-    return [];
+    return {
+      introReply: "",
+      painPoints: [],
+      followUpQuestion:
+        params.lang === "en"
+          ? "Should I go ahead and write the scenario?"
+          : "آقا برم سراغ سناریو؟",
+    };
   }
+}
+
+export async function runCompanionChat(params: {
+  message: string;
+  lang: "fa" | "en";
+  history: { role: "user" | "assistant"; text: string }[];
+  geminiApiKey: string;
+}) {
+  const historyText = params.history
+    .slice(-6)
+    .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`)
+    .join("\n");
+
+  return callGeminiFast({
+    apiKey: params.geminiApiKey,
+    temperature: 0.6,
+    systemPrompt: `You are a sharp, friendly, fast Content & Business Companion.
+${
+  params.lang === "en"
+    ? "Reply in crisp modern English."
+    : "Reply in natural, friendly, conversational Persian (فارسی روان و صمیمی)."
+}
+Rules:
+1. Directly answer the user's question or comment in 2-5 concise, practical sentences tailored to their profession.
+2. At the very end, ALWAYS ask if they want you to go ahead and write the scenario/post (e.g. «آقا برم سراغ نوشتن سناریو؟» or in English "Should I go ahead and write the scenario?").
+3. Plain text only (no ** bold or # headers).`,
+    userPrompt: `Recent Conversation:\n${historyText}\n\nUser's Latest Message: ${params.message}`,
+  });
 }
 
 export async function runDirectWriterAgent(params: {
@@ -120,14 +194,14 @@ export async function runDirectWriterAgent(params: {
     userPrompt = `mode: new_draft\n${langRule}\nTopic / Profession: ${params.topic}\nPain Point:\nTitle: ${sp.title ?? params.topic}\nDetails: ${sp.why_it_hurts ?? ""}\nAngle: ${sp.angle ?? ""}\n\nPreviously Approved (DO NOT REPEAT):\n${approvedSummary}`;
   }
 
-  return callGemini({
+  return callGeminiFast({
     apiKey: params.geminiApiKey,
     temperature: 0.7,
     systemPrompt: `You are an elite Personal Brand Ghostwriter & Content Scenario Strategist. Automatically adapt your persona, examples, and domain expertise to match the user's exact profession/topic.
 Rules:
 1. Sound like a seasoned peer in THAT exact field — never like a generic ad agency or robotic AI.
 2. NO clichés («محتوا پادشاه است», «در دنیای امروز», «راز موفقیت»). Use 0 to 2 emojis max.
-3. For new_draft: Output 1) Practical Solution & Execution Scenario tailored to their job, 2) 3 sharp opening hooks (قلاب ۱، قلاب ۲، قلاب ۳ or Hook 1-3), and 3) 1 complete LinkedIn/Social post (700-1,600 chars) ending with a natural question.
+3. For new_draft: Output 1) Practical Solution & Execution Scenario tailored to their job, 2) 3 sharp opening hooks (قلاب ۱، قلاب ۲، قلاب ۳ or Hook 1-3), and 3) 1 complete LinkedIn/Social post (700-1,500 chars) ending with a natural question.
 4. Output clean PLAIN TEXT only (no Markdown bold **, no # headers).`,
     userPrompt,
   });

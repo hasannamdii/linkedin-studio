@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runMultiPlatformResearch, type PlatformId } from "@/lib/research";
-import { runDirectResearchAgents, runDirectWriterAgent } from "@/lib/agents";
+import {
+  runFastResearchAndReply,
+  runCompanionChat,
+  runDirectWriterAgent,
+} from "@/lib/agents";
 
 const DEFAULT_WEBHOOK =
   process.env.N8N_STUDIO_WEBHOOK_URL ||
@@ -9,23 +13,21 @@ const DEFAULT_WEBHOOK =
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const engine = body.engine === "n8n" ? "n8n" : "direct";
+    const geminiApiKey = String(
+      body.geminiApiKey || process.env.GEMINI_API_KEY || ""
+    ).trim();
 
-    if (engine === "n8n") {
+    // Auto-use ultra-fast Direct Engine whenever Gemini key is available unless explicitly forced to n8n
+    const useN8n = body.engine === "n8n" && !geminiApiKey;
+
+    if (useN8n) {
       const webhookUrl = String(body.webhookUrl || DEFAULT_WEBHOOK).trim();
-      if (!webhookUrl.startsWith("http")) {
-        return NextResponse.json(
-          { error: "Invalid n8n Webhook URL" },
-          { status: 400 }
-        );
-      }
-
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: body.action,
-          topic: body.topic,
+          action: body.action === "chat" ? "research" : body.action,
+          topic: body.topic || body.message,
           lang: body.lang,
           platforms: body.platforms,
           selectedPain: body.selectedPain,
@@ -36,7 +38,7 @@ export async function POST(req: NextRequest) {
       });
 
       const text = await res.text();
-      let data: unknown = null;
+      let data: Record<string, unknown> = {};
       try {
         data = JSON.parse(text);
       } catch {
@@ -46,27 +48,33 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              (data as { message?: string })?.message ||
-              `n8n returned HTTP ${res.status}`,
+              (data?.message as string) || `n8n returned HTTP ${res.status}`,
           },
           { status: res.status }
         );
       }
-      return NextResponse.json(data);
+      return NextResponse.json({
+        ...data,
+        introReply:
+          data.introReply ||
+          (body.lang === "en"
+            ? "Here are the top 3 real pain points I found across social platforms:"
+            : "این ۳ تا دغدغه واقعی رو از بین بحث‌های شبکه‌های اجتماعی پیدا کردم:"),
+        followUpQuestion:
+          data.followUpQuestion ||
+          (body.lang === "en"
+            ? "Should I go ahead and write the scenario & post?"
+            : "آقا برم سراغ نوشتن سناریو؟ کدوم یکی رو بریم؟"),
+      });
     }
-
-    // Direct Built-in Fast Engine (No n8n dependency)
-    const geminiApiKey = String(
-      body.geminiApiKey || process.env.GEMINI_API_KEY || ""
-    ).trim();
 
     if (!geminiApiKey) {
       return NextResponse.json(
         {
           error:
             body.lang === "en"
-              ? "Please enter your free Google Gemini API Key in Settings (gear icon) or switch to n8n Engine."
-              : "لطفاً کلید رایگان Google Gemini API را در تنظیمات (آیکون چرخ‌دنده) وارد کنید یا موتور را روی n8n بگذارید.",
+              ? "Please enter your free Google Gemini API Key in Settings (gear icon)."
+              : "لطفاً کلید رایگان Google Gemini API را در تنظیمات (آیکون چرخ‌دنده) وارد کنید.",
         },
         { status: 400 }
       );
@@ -80,6 +88,16 @@ export async function POST(req: NextRequest) {
     ).trim();
     const lang = body.lang === "en" ? "en" : "fa";
 
+    if (body.action === "chat") {
+      const reply = await runCompanionChat({
+        message: String(body.message ?? body.topic ?? ""),
+        lang,
+        history: Array.isArray(body.history) ? body.history : [],
+        geminiApiKey,
+      });
+      return NextResponse.json({ ok: true, reply });
+    }
+
     if (body.action === "research") {
       const platforms: PlatformId[] = Array.isArray(body.platforms)
         ? body.platforms
@@ -91,7 +109,7 @@ export async function POST(req: NextRequest) {
         youtubeApiKey,
       });
 
-      const painPoints = await runDirectResearchAgents({
+      const result = await runFastResearchAndReply({
         topic: String(body.topic ?? ""),
         lang,
         snippets,
@@ -100,7 +118,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         ok: true,
-        painPoints,
+        ...result,
         sourcesScanned: snippets.length,
       });
     }
