@@ -11,6 +11,7 @@ export type PlatformId =
 export interface ResearchSnippet {
   platformId: Exclude<PlatformId, "all">;
   platform: string;
+  author?: string;
   title: string;
   content: string;
   url: string;
@@ -34,6 +35,30 @@ const PLATFORM_LABELS: Record<Exclude<PlatformId, "all">, string> = {
   youtube: "YouTube",
   google: "Google",
 };
+
+function extractAuthorFromUrl(
+  url: string,
+  pid: Exclude<PlatformId, "all">
+): string {
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (pid === "x" && parts[0]) return `@${parts[0]}`;
+    if (pid === "reddit" && parts[0] === "r" && parts[1])
+      return `r/${parts[1]}`;
+    if (pid === "tiktok" && parts[0])
+      return parts[0].startsWith("@") ? parts[0] : `@${parts[0]}`;
+    if (pid === "instagram" && parts[0] && !["p", "reel", "reels", "explore"].includes(parts[0]))
+      return `@${parts[0]}`;
+    if (pid === "linkedin" && parts[1]) {
+      const clean = parts[1].split("_")[0].split("-").slice(0, 2).join(" ");
+      return clean || "LinkedIn Member";
+    }
+    return u.hostname.replace(/^www\./, "");
+  } catch {
+    return PLATFORM_LABELS[pid];
+  }
+}
 
 function detectPlatformFromUrl(
   url: string,
@@ -79,6 +104,7 @@ async function searchRedditFree(topic: string): Promise<ResearchSnippet[]> {
           return {
             platformId: "reddit" as const,
             platform: p.subreddit_name_prefixed ?? "Reddit",
+            author: p.subreddit_name_prefixed ?? "r/all",
             title: p.title,
             content: (p.selftext || p.title).slice(0, 280),
             url: `https://reddit.com${p.permalink ?? ""}`,
@@ -151,6 +177,7 @@ async function searchTavily(
         return {
           platformId: pid,
           platform: PLATFORM_LABELS[pid],
+          author: extractAuthorFromUrl(url, pid),
           title: r.title ?? "",
           content: (r.content ?? "").slice(0, 280),
           url,
@@ -190,6 +217,7 @@ async function searchDuckDuckGoFree(
       snippets.push({
         platformId: pid,
         platform: PLATFORM_LABELS[pid],
+        author: extractAuthorFromUrl(url, pid),
         title: clean(m[2]),
         content: clean(m[3]).slice(0, 280),
         url,

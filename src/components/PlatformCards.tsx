@@ -1,68 +1,23 @@
 "use client";
 
-import { ExternalLink, MessageCircle, ArrowBigUp, Play, Heart } from "lucide-react";
+import {
+  MessageCircle,
+  Repeat2,
+  Heart,
+  Bookmark,
+  Share,
+  BarChart2,
+  ArrowBigUp,
+  ArrowBigDown,
+  ThumbsUp,
+  ThumbsDown,
+  Search,
+  Send,
+  MoreHorizontal,
+  BadgeCheck,
+  ExternalLink,
+} from "lucide-react";
 import type { ResearchSnippet } from "@/lib/research";
-
-const PLATFORM_STYLE: Record<
-  ResearchSnippet["platformId"],
-  {
-    cardBg: string;
-    border: string;
-    badgeBg: string;
-    accentText: string;
-    label: string;
-  }
-> = {
-  linkedin: {
-    cardBg: "linear-gradient(160deg, rgba(10,102,194,0.22), rgba(10,15,28,0.92))",
-    border: "rgba(10,102,194,0.5)",
-    badgeBg: "#0A66C2",
-    accentText: "#60A5FA",
-    label: "LinkedIn",
-  },
-  reddit: {
-    cardBg: "linear-gradient(160deg, rgba(255,69,0,0.22), rgba(18,12,10,0.94))",
-    border: "rgba(255,69,0,0.5)",
-    badgeBg: "#FF4500",
-    accentText: "#FB923C",
-    label: "Reddit",
-  },
-  x: {
-    cardBg: "linear-gradient(160deg, rgba(39,39,42,0.55), rgba(9,9,11,0.96))",
-    border: "rgba(255,255,255,0.26)",
-    badgeBg: "#18181B",
-    accentText: "#E4E4E7",
-    label: "X",
-  },
-  instagram: {
-    cardBg: "linear-gradient(160deg, rgba(225,48,108,0.24), rgba(18,10,18,0.94))",
-    border: "rgba(225,48,108,0.5)",
-    badgeBg: "linear-gradient(135deg, #F58529, #DD2A7B, #8134AF)",
-    accentText: "#F472B6",
-    label: "Instagram",
-  },
-  tiktok: {
-    cardBg: "linear-gradient(160deg, rgba(0,242,234,0.16), rgba(10,10,14,0.95))",
-    border: "rgba(0,242,234,0.42)",
-    badgeBg: "#010101",
-    accentText: "#2DD4BF",
-    label: "TikTok",
-  },
-  youtube: {
-    cardBg: "linear-gradient(160deg, rgba(255,0,0,0.22), rgba(18,8,8,0.95))",
-    border: "rgba(255,0,0,0.5)",
-    badgeBg: "#FF0000",
-    accentText: "#F87171",
-    label: "YouTube",
-  },
-  google: {
-    cardBg: "linear-gradient(160deg, rgba(66,133,244,0.20), rgba(10,14,24,0.94))",
-    border: "rgba(66,133,244,0.45)",
-    badgeBg: "#4285F4",
-    accentText: "#93C5FD",
-    label: "Google",
-  },
-};
 
 export function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
   switch (id) {
@@ -74,7 +29,7 @@ export function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
       );
     case "reddit":
       return (
-        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5.8 11.33c.02.16.03.33.03.5 0 2.54-2.96 4.6-6.6 4.6-3.65 0-6.61-2.06-6.61-4.6 0-.18.02-.35.04-.51-.57-.26-.96-.83-.96-1.49 0-.9.73-1.63 1.63-1.63.44 0 .84.18 1.13.46 1.11-.79 2.63-1.3 4.32-1.36l.82-3.83c.04-.19.22-.31.41-.27l2.73.58c.19-.41.6-.7 1.09-.7.66 0 1.2.54 1.2 1.2s-.54 1.2-1.2 1.2-1.18-.52-1.2-1.16l-2.4-.51-.73 3.43c1.66.07 3.16.58 4.25 1.36.29-.28.68-.45 1.12-.45.9 0 1.63.73 1.63 1.63 0 .66-.39 1.23-.96 1.49z" />
         </svg>
       );
@@ -111,6 +66,276 @@ export function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
   }
 }
 
+/** 1. X / Twitter Authentic Dark Tweet Card */
+function XCard({ card }: { card: ResearchSnippet }) {
+  const handle = card.author?.startsWith("@") ? card.author : "@user";
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-700/80 bg-[#16181C] p-3.5 text-white shadow-md">
+      <div>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-white">
+              <PlatformLogo id="x" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <span className="truncate text-[11px] font-bold text-white">
+                  {handle.replace("@", "")}
+                </span>
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              </div>
+              <p className="truncate text-[10px] text-zinc-400" dir="ltr">
+                {handle}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-black">
+            Follow
+          </span>
+        </div>
+
+        <p className="line-clamp-3 text-[11px] leading-5 text-zinc-100">
+          {card.content || card.title}
+        </p>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-2 text-zinc-500">
+        <MessageCircle className="h-3.5 w-3.5" />
+        <Repeat2 className="h-3.5 w-3.5" />
+        <Heart className="h-3.5 w-3.5 fill-pink-600 text-pink-600" />
+        <BarChart2 className="h-3.5 w-3.5" />
+        <Bookmark className="h-3.5 w-3.5" />
+        <Share className="h-3.5 w-3.5" />
+      </div>
+    </div>
+  );
+}
+
+/** 2. Reddit Authentic White Card with #FF4500 Snoo & Upvote Bar */
+function RedditCard({ card }: { card: ResearchSnippet }) {
+  const sub = card.author?.startsWith("r/") ? card.author : card.platform;
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-orange-500/40 bg-white p-3.5 text-slate-900 shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF4500] text-white">
+              <PlatformLogo id="reddit" />
+            </div>
+            <span className="truncate text-[11px] font-extrabold text-slate-900" dir="ltr">
+              {sub}
+            </span>
+          </div>
+          <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+        </div>
+
+        <h4 className="line-clamp-3 text-xs font-extrabold leading-5 text-slate-900">
+          {card.title}
+        </h4>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-slate-500">
+        <div className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+          <ArrowBigUp className="h-3.5 w-3.5 text-[#FF4500]" />
+          <span>Upvote</span>
+          <ArrowBigDown className="h-3.5 w-3.5" />
+        </div>
+        <div className="flex items-center gap-1 text-[10px] font-bold">
+          <MessageCircle className="h-3.5 w-3.5" />
+          <span>Thread</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 3. YouTube Comment Thread Card */
+function YouTubeCard({ card }: { card: ResearchSnippet }) {
+  const handle = card.author || "@youtube";
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-red-600/45 bg-[#0F0F0F] p-3.5 text-white shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-white">
+              <PlatformLogo id="youtube" />
+            </div>
+            <span className="truncate text-[11px] font-bold text-zinc-300" dir="ltr">
+              {handle}
+            </span>
+          </div>
+          <ExternalLink className="h-3 w-3 shrink-0 text-zinc-500" />
+        </div>
+
+        <p className="line-clamp-3 text-[11px] leading-5 text-zinc-100">
+          {card.title || card.content}
+        </p>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-2 text-zinc-400">
+        <div className="flex items-center gap-3">
+          <ThumbsUp className="h-3.5 w-3.5" />
+          <ThumbsDown className="h-3.5 w-3.5" />
+          <MessageCircle className="h-3.5 w-3.5" />
+        </div>
+        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-red-600/20 text-[9px] text-red-500">
+          ❤
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** 4. Google Search Box Authentic Card */
+function GoogleCard({ card }: { card: ResearchSnippet }) {
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-blue-500/35 bg-white p-3.5 text-slate-900 shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-1 text-xs font-extrabold tracking-tight">
+            <span className="text-[#4285F4]">G</span>
+            <span className="text-[#EA4335]">o</span>
+            <span className="text-[#FBBC05]">o</span>
+            <span className="text-[#4285F4]">g</span>
+            <span className="text-[#34A853]">l</span>
+            <span className="text-[#EA4335]">e</span>
+          </div>
+          <ExternalLink className="h-3 w-3 text-slate-400" />
+        </div>
+
+        <div className="mb-2 flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 shadow-2xs">
+          <Search className="h-3 w-3 shrink-0 text-slate-400" />
+          <span className="truncate text-[10px] font-bold text-slate-800">
+            {card.title}
+          </span>
+        </div>
+
+        <p className="line-clamp-2 text-[10px] leading-4 text-slate-600">
+          {card.content}
+        </p>
+      </div>
+
+      <span className="mt-2 block truncate text-[10px] font-semibold text-[#1A0DAB]" dir="ltr">
+        {card.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 34)}
+      </span>
+    </div>
+  );
+}
+
+/** 5. LinkedIn Authentic White Post Card */
+function LinkedInCard({ card }: { card: ResearchSnippet }) {
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#0A66C2]/45 bg-white p-3.5 text-slate-900 shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0A66C2] text-white">
+              <PlatformLogo id="linkedin" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-extrabold text-slate-900">
+                {card.author || "LinkedIn"}
+              </p>
+              <p className="text-[9px] text-slate-500">LinkedIn Post</p>
+            </div>
+          </div>
+          <span className="shrink-0 text-[10px] font-bold text-[#0A66C2]">
+            + Follow
+          </span>
+        </div>
+
+        <p className="line-clamp-3 text-[11px] leading-5 text-slate-800">
+          {card.content || card.title}
+        </p>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[10px] font-semibold text-slate-500">
+        <span className="flex items-center gap-1">
+          <ThumbsUp className="h-3 w-3" /> Like
+        </span>
+        <span className="flex items-center gap-1">
+          <MessageCircle className="h-3 w-3" /> Comment
+        </span>
+        <span className="flex items-center gap-1">
+          <Repeat2 className="h-3 w-3" /> Repost
+        </span>
+        <span className="flex items-center gap-1">
+          <Send className="h-3 w-3" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** 6. Instagram Comment White Card */
+function InstagramCard({ card }: { card: ResearchSnippet }) {
+  const handle = card.author || "Instagram";
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-pink-500/40 bg-white p-3.5 text-slate-900 shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full p-[2px] text-white"
+              style={{
+                background:
+                  "linear-gradient(135deg, #F58529, #DD2A7B, #8134AF)",
+              }}
+            >
+              <div className="flex h-full w-full items-center justify-center rounded-full bg-white text-pink-600">
+                <PlatformLogo id="instagram" />
+              </div>
+            </div>
+            <span className="truncate text-[11px] font-extrabold text-slate-900" dir="ltr">
+              {handle}
+            </span>
+          </div>
+          <Heart className="h-3.5 w-3.5 shrink-0 fill-red-500 text-red-500" />
+        </div>
+
+        <p className="line-clamp-3 text-[11px] leading-5 text-slate-800">
+          {card.content || card.title}
+        </p>
+      </div>
+
+      <div className="mt-3 flex items-center gap-3 text-[10px] font-semibold text-slate-400">
+        <span>Reply</span>
+        <span>See translation</span>
+      </div>
+    </div>
+  );
+}
+
+/** 7. TikTok Comment Bubble White Card */
+function TikTokCard({ card }: { card: ResearchSnippet }) {
+  const handle = card.author || "@tiktok";
+  return (
+    <div className="relative flex h-full flex-col justify-between rounded-2xl rounded-bl-sm border border-teal-400/45 bg-white p-3.5 text-slate-900 shadow-md">
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black text-white">
+              <PlatformLogo id="tiktok" />
+            </div>
+            <span className="truncate text-[10px] font-bold text-slate-500" dir="ltr">
+              Reply to {handle}
+            </span>
+          </div>
+          <MoreHorizontal className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        </div>
+
+        <h4 className="line-clamp-3 text-xs font-extrabold leading-5 text-slate-900">
+          {card.title || card.content}
+        </h4>
+      </div>
+
+      <span className="mt-2.5 block truncate text-[10px] text-slate-400" dir="ltr">
+        tiktok.com
+      </span>
+    </div>
+  );
+}
+
 export function PlatformCards({
   cards,
   lang,
@@ -124,83 +349,37 @@ export function PlatformCards({
     <div className="space-y-2.5">
       <p className="text-[11px] font-bold text-white/65">
         {lang === "fa"
-          ? "پست‌ها و بحث‌های واقعی پیداشده (برای باز کردن لینک اصلی کلیک کنید):"
-          : "Real posts & discussions found (tap any card to open original link):"}
+          ? "پست‌ها و نظرات واقعی پیداشده (روی هر کارت بزنید تا لینک اصلی باز شود):"
+          : "Real posts & comments found (tap any card to open the real link):"}
       </p>
 
       {/* 4x2 Horizontal Grid on desktop */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.slice(0, 8).map((card, i) => {
-          const st = PLATFORM_STYLE[card.platformId] ?? PLATFORM_STYLE.google;
-          const cleanHost = card.url
-            .replace(/^https?:\/\/(www\.)?/, "")
-            .split("/")[0];
-
-          return (
-            <a
-              key={`${card.url}-${i}`}
-              href={card.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-2xl p-3 text-start backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
-              style={{
-                background: st.cardBg,
-                border: `1px solid ${st.border}`,
-              }}
-            >
-              <div>
-                {/* Authentic Platform Card Header */}
-                <div className="mb-2 flex items-center justify-between gap-1.5">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs"
-                    style={{ background: st.badgeBg }}
-                  >
-                    <PlatformLogo id={card.platformId} />
-                    <span>{card.platform || st.label}</span>
-                  </span>
-                  <ExternalLink className="h-3 w-3 shrink-0 text-white/45 transition group-hover:text-white" />
-                </div>
-
-                {/* Title */}
-                <h4 className="line-clamp-2 text-[11px] font-extrabold leading-4 text-white">
-                  {card.title}
-                </h4>
-
-                {/* Snippet */}
-                {card.content && (
-                  <p className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-white/65">
-                    {card.content}
-                  </p>
-                )}
-              </div>
-
-              {/* Platform-specific authentic footer */}
-              <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[10px] text-white/50">
-                <span className="truncate" dir="ltr">
-                  {cleanHost}
-                </span>
-                <span
-                  className="flex items-center gap-1 font-bold"
-                  style={{ color: st.accentText }}
-                >
-                  {card.platformId === "reddit" && (
-                    <ArrowBigUp className="h-3.5 w-3.5" />
-                  )}
-                  {card.platformId === "x" && (
-                    <MessageCircle className="h-3 w-3" />
-                  )}
-                  {card.platformId === "youtube" && (
-                    <Play className="h-3 w-3 fill-current" />
-                  )}
-                  {(card.platformId === "instagram" ||
-                    card.platformId === "tiktok") && (
-                    <Heart className="h-3 w-3" />
-                  )}
-                </span>
-              </div>
-            </a>
-          );
-        })}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.slice(0, 8).map((card, i) => (
+          <a
+            key={`${card.url}-${i}`}
+            href={card.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block transition duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+          >
+            {card.platformId === "x" ? (
+              <XCard card={card} />
+            ) : card.platformId === "reddit" ? (
+              <RedditCard card={card} />
+            ) : card.platformId === "youtube" ? (
+              <YouTubeCard card={card} />
+            ) : card.platformId === "google" ? (
+              <GoogleCard card={card} />
+            ) : card.platformId === "linkedin" ? (
+              <LinkedInCard card={card} />
+            ) : card.platformId === "instagram" ? (
+              <InstagramCard card={card} />
+            ) : (
+              <TikTokCard card={card} />
+            )}
+          </a>
+        ))}
       </div>
     </div>
   );
