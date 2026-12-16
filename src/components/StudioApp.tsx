@@ -20,7 +20,7 @@ import {
 import { COPY, type Lang } from "@/lib/i18n";
 import type { PlatformId, ResearchSnippet } from "@/lib/research";
 import type { AiProvider } from "@/lib/agents";
-import { PlatformCards, PlatformLogo } from "@/components/PlatformCards";
+import { PlatformCards, PlatformLogo, type CardTheme } from "@/components/PlatformCards";
 
 interface PainPoint {
   id: number;
@@ -175,6 +175,7 @@ export function StudioApp() {
   const [approvedPosts, setApprovedPosts] = useState<ApprovedPost[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  const [cardTheme, setCardTheme] = useState<CardTheme>("dark");
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const t = COPY[lang];
@@ -197,8 +198,11 @@ export function StudioApp() {
       const savedTavily = localStorage.getItem("studio_tavily_key");
       const savedYoutube = localStorage.getItem("studio_youtube_key");
       const savedHistory = localStorage.getItem("studio_history");
+      const savedCardTheme = localStorage.getItem("studio_card_theme");
 
       if (savedLang === "fa" || savedLang === "en") setLang(savedLang);
+      if (savedCardTheme === "dark" || savedCardTheme === "light")
+        setCardTheme(savedCardTheme);
       if (savedWebhook) setWebhookUrl(savedWebhook);
       if (savedEngine === "direct" || savedEngine === "n8n")
         setEngine(savedEngine);
@@ -687,7 +691,20 @@ export function StudioApp() {
 
                   {/* 4x2 Branded Platform Digital Cards */}
                   {msg.sourceCards && msg.sourceCards.length > 0 && (
-                    <PlatformCards cards={msg.sourceCards} lang={lang} />
+                    <PlatformCards
+                      cards={msg.sourceCards}
+                      lang={lang}
+                      theme={cardTheme}
+                      onToggleTheme={() => {
+                        const next = cardTheme === "dark" ? "light" : "dark";
+                        setCardTheme(next);
+                        try {
+                          localStorage.setItem("studio_card_theme", next);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                    />
                   )}
 
                   {/* Pain Points inside chat */}
