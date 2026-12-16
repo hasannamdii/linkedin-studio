@@ -240,6 +240,79 @@ function decodeDuckDuckGoUrl(rawHref: string): string {
   }
 }
 
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#0183;|&#183;/g, "·")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function searchBingFree(
+  query: string,
+  fallbackPlatform: Exclude<PlatformId, "all">
+): Promise<ResearchSnippet[]> {
+  try {
+    const res = await fetch(
+      `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return [];
+    const html = await res.text();
+    const snippets: ResearchSnippet[] = [];
+    const blocks = [...html.matchAll(/<li class="b_algo"[^>]*>([\s\S]*?)<\/li>/g)];
+    for (const b of blocks) {
+      if (snippets.length >= 8) break;
+      const chunk = b[1];
+      const h2 = chunk.match(
+        /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/
+      );
+      if (!h2) continue;
+      let url = h2[1].replace(/&amp;/g, "&");
+      const uMatch = url.match(/[?&]u=a1([^&]+)/);
+      if (uMatch) {
+        try {
+          url = Buffer.from(
+            uMatch[1].replace(/-/g, "+").replace(/_/g, "/"),
+            "base64"
+          ).toString("utf8");
+        } catch {
+          // keep original url
+        }
+      }
+      if (!url.startsWith("http")) continue;
+      const p = chunk.match(/<p[^>]*>([\s\S]*?)<\/p>/);
+      const clean = (s: string) =>
+        decodeHtmlEntities(s.replace(/<[^>]+>/g, ""));
+      const pid = detectPlatformFromUrl(url, fallbackPlatform === "google" ? "google" : "google");
+      snippets.push({
+        platformId: pid,
+        platform: PLATFORM_LABELS[pid],
+        author: extractAuthorFromUrl(url, pid),
+        title: clean(h2[2]),
+        content: clean(p?.[1] ?? "").slice(0, 280),
+        url,
+      });
+    }
+    return snippets;
+  } catch {
+    return [];
+  }
+}
+
 async function searchDuckDuckGoFree(
   query: string,
   fallbackPlatform: Exclude<PlatformId, "all">
@@ -346,8 +419,10 @@ export async function runMultiPlatformResearch(params: {
       tasks.push(searchTavily(qSocial, "instagram", tavilyApiKey!, 8));
       tasks.push(searchTavily(qGoogle, "google", tavilyApiKey!, 6));
     } else {
+      tasks.push(searchBingFree(qLinkedInX, "x"));
+      tasks.push(searchBingFree(qSocial, "youtube"));
+      tasks.push(searchBingFree(qGoogle, "google"));
       tasks.push(searchDuckDuckGoFree(qLinkedInX, "x"));
-      tasks.push(searchDuckDuckGoFree(qSocial, "youtube"));
       tasks.push(searchDuckDuckGoFree(qGoogle, "google"));
     }
   } else {
@@ -355,11 +430,12 @@ export async function runMultiPlatformResearch(params: {
       if (p === "all") continue;
       if (p === "youtube" && youtubeApiKey?.trim()) continue;
       const query = p === "google" ? searchFa : `${SITE_FILTERS[p]} ${searchEn}`;
-      tasks.push(
-        hasTavily
-          ? searchTavily(query, p, tavilyApiKey!, 8)
-          : searchDuckDuckGoFree(query, p)
-      );
+      if (hasTavily) {
+        tasks.push(searchTavily(query, p, tavilyApiKey!, 8));
+      } else {
+        tasks.push(searchBingFree(query, p));
+        tasks.push(searchDuckDuckGoFree(query, p));
+      }
     }
   }
 
@@ -376,11 +452,8 @@ export async function runMultiPlatformResearch(params: {
     ? pickDiverseTop8(valid)
     : valid.filter((s) => platforms.includes(s.platformId)).slice(0, 8);
 
-  const finalCards =
-    sourceCards.length > 0 ? sourceCards : valid.slice(0, 8);
-
   return {
-    snippets: combined.slice(0, 18),
-    sourceCards: finalCards,
+    snippets: (sourceCards.length > 0 ? sourceCards : combined).slice(0, 18),
+    sourceCards,
   };
 }

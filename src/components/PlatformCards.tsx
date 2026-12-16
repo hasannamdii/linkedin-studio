@@ -11,11 +11,14 @@ import {
   ArrowBigDown,
   ThumbsUp,
   ThumbsDown,
-  Search,
   Send,
   MoreHorizontal,
+  MoreVertical,
   BadgeCheck,
-  ExternalLink,
+  ArrowLeft,
+  Globe,
+  Pin,
+  ChevronDown,
   Sun,
   Moon,
 } from "lucide-react";
@@ -70,112 +73,177 @@ export function PlatformLogo({ id }: { id: ResearchSnippet["platformId"] }) {
   }
 }
 
-/** 1. X / Twitter Post Card (Dark & Light) */
+function getDomainInfo(rawUrl: string) {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).slice(0, 2);
+    const crumb = segs.length ? `${u.origin} › ${segs.join(" › ")}` : u.origin;
+    return { host, crumb };
+  } catch {
+    return { host: "web", crumb: rawUrl.slice(0, 36) };
+  }
+}
+
+/** 1. X / Twitter Post Card (Exact Stitch Dark & Light Template) */
 function XCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
   const dark = theme === "dark";
   const handle = card.author?.startsWith("@") ? card.author : "@user";
+  const displayName = handle.replace("@", "") || "X User";
+
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between gap-2.5 rounded-2xl border p-3.5 shadow-md transition ${
         dark
           ? "border-[#2f3336] bg-black text-[#e7e9ea]"
           : "border-[#eff3f4] bg-white text-[#0f1419]"
       }`}
     >
-      <div>
-        <header className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="space-y-2.5">
+        <header className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <div
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                dark ? "bg-[#16181c] text-[#e7e9ea]" : "bg-[#eff3f4] text-[#0f1419]"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                dark
+                  ? "bg-[#16181c] text-[#e7e9ea]"
+                  : "bg-[#eff3f4] text-[#0f1419]"
               }`}
             >
-              <PlatformLogo id="x" />
+              {displayName.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <span className="truncate text-[11px] font-bold">
-                  {handle.replace("@", "")}
+                <span className="truncate text-[12px] font-bold leading-4">
+                  {displayName}
                 </span>
                 <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#1d9bf0]" />
               </div>
               <p
-                className={`truncate text-[10px] ${
+                className={`truncate text-[11px] leading-4 ${
                   dark ? "text-[#71767b]" : "text-[#536471]"
                 }`}
-                dir="ltr"
               >
                 {handle}
               </p>
             </div>
           </div>
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-              dark
-                ? "bg-[#eff3f4] text-[#0f1419]"
-                : "bg-[#0f1419] text-white"
-            }`}
-          >
-            Follow
-          </span>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold leading-3 ${
+                dark
+                  ? "bg-[#eff3f4] text-[#0f1419]"
+                  : "bg-[#0f1419] text-white"
+              }`}
+            >
+              Follow
+            </span>
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full ${
+                dark ? "text-[#e7e9ea]" : "text-[#0f1419]"
+              }`}
+            >
+              <PlatformLogo id="x" />
+            </span>
+          </div>
         </header>
 
         <p
-          className={`line-clamp-3 text-[11px] leading-5 ${
+          dir="auto"
+          className={`line-clamp-3 text-[12px] leading-[18px] ${
             dark ? "text-[#e7e9ea]" : "text-[#0f1419]"
           }`}
         >
           {card.content || card.title}
         </p>
+
+        <div
+          className={`flex items-center justify-between text-[10px] ${
+            dark ? "text-[#71767b]" : "text-[#536471]"
+          }`}
+        >
+          <span className="truncate">View on X · x.com/{displayName}</span>
+          <span
+            className={`shrink-0 font-semibold ${
+              dark ? "text-[#e7e9ea]" : "text-[#0f1419]"
+            }`}
+          >
+            41K Views
+          </span>
+        </div>
       </div>
 
-      <div
-        className={`mt-3 flex items-center justify-between border-t pt-2 ${
+      <footer
+        className={`flex items-center justify-between border-t pt-2 text-[11px] ${
           dark
             ? "border-[#2f3336] text-[#71767b]"
             : "border-[#eff3f4] text-[#536471]"
         }`}
       >
-        <MessageCircle className="h-3.5 w-3.5" />
-        <Repeat2 className="h-3.5 w-3.5" />
-        <Heart className="h-3.5 w-3.5 fill-[#f4212e] text-[#f4212e]" />
-        <BarChart2 className="h-3.5 w-3.5" />
-        <Bookmark className="h-3.5 w-3.5" />
-        <Share className="h-3.5 w-3.5" />
-      </div>
+        <span className="flex items-center gap-1">
+          <MessageCircle className="h-3.5 w-3.5" /> 48
+        </span>
+        <span className="flex items-center gap-1">
+          <Repeat2 className="h-3.5 w-3.5" /> 112
+        </span>
+        <span className="flex items-center gap-1 text-[#f4212e]">
+          <Heart className="h-3.5 w-3.5 fill-[#f4212e]" /> 1.2K
+        </span>
+        <span className="flex items-center gap-1">
+          <BarChart2 className="h-3.5 w-3.5" /> 41K
+        </span>
+        <div className="flex items-center gap-2">
+          <Bookmark className="h-3.5 w-3.5" />
+          <Share className="h-3.5 w-3.5" />
+        </div>
+      </footer>
     </article>
   );
 }
 
-/** 2. Reddit Post Card (Dark & Light) */
-function RedditCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 2. Reddit Post Card (Exact Stitch Dark & Light Template) */
+function RedditCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
   const sub = card.author?.startsWith("r/") ? card.author : card.platform;
+
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between gap-2 rounded-2xl border p-3.5 shadow-md transition ${
         dark
           ? "border-[#242d30] bg-[#0b1416] text-[#f2f4f5] hover:bg-[#131f23]"
           : "border-[#e5ebee] bg-white text-[#0f1a1c] hover:bg-[#f9fbfc]"
       }`}
     >
-      <div>
-        <header className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ff4500] text-white">
+      <div className="space-y-2">
+        <header className="flex items-center justify-between gap-2">
+          <div
+            className={`flex min-w-0 items-center gap-1.5 text-[11px] ${
+              dark ? "text-[#82959b]" : "text-[#576f76]"
+            }`}
+          >
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ff4500] text-white">
               <PlatformLogo id="reddit" />
-            </div>
+            </span>
             <span
-              className={`truncate text-[11px] font-bold ${
+              className={`truncate font-bold ${
                 dark ? "text-[#eef1f3]" : "text-[#0f1a1c]"
               }`}
-              dir="ltr"
             >
               {sub}
             </span>
+            <span>•</span>
+            <span className="shrink-0">Thread</span>
           </div>
           <span
-            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white ${
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold text-white ${
               dark ? "bg-[#115bca]" : "bg-[#0045ac]"
             }`}
           >
@@ -184,211 +252,326 @@ function RedditCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }
         </header>
 
         <h4
-          className={`line-clamp-3 text-xs font-semibold leading-5 ${
+          dir="auto"
+          className={`line-clamp-2 text-[13px] font-semibold leading-[18px] ${
             dark ? "text-[#eef1f3]" : "text-[#0f1a1c]"
           }`}
         >
           {card.title}
         </h4>
+
+        {card.content && card.content !== card.title && (
+          <p
+            dir="auto"
+            className={`line-clamp-2 text-[11px] leading-4 ${
+              dark ? "text-[#b8c5c9]" : "text-[#33464c]"
+            }`}
+          >
+            {card.content}
+          </p>
+        )}
       </div>
 
-      <div
-        className={`mt-3 flex items-center justify-between border-t pt-2 ${
-          dark
-            ? "border-[#242d30] text-[#82959b]"
-            : "border-[#e5ebee] text-[#576f76]"
-        }`}
-      >
+      <footer className="mt-1 flex items-center gap-1.5">
         <div
-          className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${
             dark
               ? "bg-[#222e32] text-[#eef1f3]"
               : "bg-[#eaedef] text-[#0f1a1c]"
           }`}
         >
           <ArrowBigUp className="h-3.5 w-3.5 text-[#ff4500]" />
-          <span>Upvote</span>
+          <span>983</span>
           <ArrowBigDown className="h-3.5 w-3.5" />
         </div>
-        <div className="flex items-center gap-1 text-[10px] font-bold">
-          <MessageCircle className="h-3.5 w-3.5" />
-          <span>Thread</span>
+        <div
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+            dark
+              ? "bg-[#222e32] text-[#eef1f3]"
+              : "bg-[#eaedef] text-[#0f1a1c]"
+          }`}
+        >
+          <MessageCircle className="h-3 w-3" />
+          <span>286</span>
         </div>
-      </div>
+        <div
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+            dark
+              ? "bg-[#222e32] text-[#eef1f3]"
+              : "bg-[#eaedef] text-[#0f1a1c]"
+          }`}
+        >
+          <Share className="h-3 w-3" />
+          <span>Share</span>
+        </div>
+      </footer>
     </article>
   );
 }
 
-/** 3. YouTube Comment Thread Card (Dark & Light) */
-function YouTubeCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 3. YouTube Comment Thread Card (Exact Stitch Dark & Light Template) */
+function YouTubeCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
   const handle = card.author || "@youtube";
+
   return (
     <section
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between overflow-hidden rounded-2xl border shadow-md transition ${
         dark
           ? "border-[#272727] bg-[#0f0f0f] text-[#f1f1f1]"
           : "border-[#e5e5e5] bg-white text-[#0f0f0f]"
       }`}
     >
       <div>
-        <header className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#ff0000] text-white">
-              <PlatformLogo id="youtube" />
-            </div>
-            <span
-              className={`truncate text-[11px] font-bold ${
-                dark ? "text-[#aaaaaa]" : "text-[#606060]"
-              }`}
-              dir="ltr"
-            >
-              {handle}
-            </span>
-          </div>
-          <ExternalLink
-            className={`h-3 w-3 shrink-0 ${
-              dark ? "text-[#aaaaaa]" : "text-[#606060]"
-            }`}
-          />
-        </header>
-
-        <p
-          className={`line-clamp-3 text-[11px] leading-5 ${
-            dark ? "text-[#f1f1f1]" : "text-[#0f0f0f]"
+        <header
+          className={`flex items-center justify-between border-b px-3.5 py-2 ${
+            dark ? "border-[#272727]" : "border-[#e5e5e5]"
           }`}
         >
-          {card.title || card.content}
-        </p>
+          <div className="flex items-center gap-2">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="text-xs font-bold">Replies</span>
+          </div>
+          <span className="text-[#ff0000]">
+            <PlatformLogo id="youtube" />
+          </span>
+        </header>
+
+        <div className="flex gap-2.5 p-3.5 pb-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#ff0000] text-[10px] font-bold text-white">
+            YT
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div
+              className={`flex items-center gap-1 text-[10px] ${
+                dark ? "text-[#aaaaaa]" : "text-[#606060]"
+              }`}
+            >
+              <Pin className="h-2.5 w-2.5" />
+              <span>Pinned</span>
+            </div>
+            <p
+              className={`truncate text-[10px] ${
+                dark ? "text-[#aaaaaa]" : "text-[#606060]"
+              }`}
+            >
+              <span
+                className={`font-semibold ${
+                  dark ? "text-[#f1f1f1]" : "text-[#0f0f0f]"
+                }`}
+              >
+                {handle}
+              </span>{" "}
+              · YouTube
+            </p>
+            <p
+              dir="auto"
+              className={`line-clamp-3 text-[11px] leading-4 ${
+                dark ? "text-[#f1f1f1]" : "text-[#0f0f0f]"
+              }`}
+            >
+              {card.title || card.content}
+            </p>
+            <div
+              className={`flex items-center gap-3 pt-1 text-[10px] ${
+                dark ? "text-[#aaaaaa]" : "text-[#606060]"
+              }`}
+            >
+              <span className="flex items-center gap-1">
+                <ThumbsUp className="h-3 w-3" /> 12
+              </span>
+              <ThumbsDown className="h-3 w-3" />
+              <MessageCircle className="h-3 w-3" />
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#ff0000]/15 text-[9px] text-[#ff0000]">
+                ❤
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div
-        className={`mt-3 flex items-center justify-between border-t pt-2 ${
+        className={`flex items-center justify-between border-t px-3.5 py-2 text-[10px] ${
           dark
-            ? "border-[#272727] text-[#aaaaaa]"
-            : "border-[#e5e5e5] text-[#606060]"
+            ? "border-[#272727] bg-[#181818] text-[#aaaaaa]"
+            : "border-[#e5e5e5] bg-[#f9f9f9] text-[#606060]"
         }`}
       >
-        <div className="flex items-center gap-3">
-          <ThumbsUp className="h-3.5 w-3.5" />
-          <ThumbsDown className="h-3.5 w-3.5" />
-          <MessageCircle className="h-3.5 w-3.5" />
-        </div>
+        <span className="flex items-center gap-1 font-semibold">
+          6 replies <ChevronDown className="h-3 w-3" />
+        </span>
         <span
-          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-            dark ? "bg-[#272727] text-[#3ea6ff]" : "bg-[#f2f2f2] text-[#065fd4]"
+          className={`font-bold ${
+            dark ? "text-[#3ea6ff]" : "text-[#065fd4]"
           }`}
         >
-          Watch
+          Watch on YouTube ↗
         </span>
       </div>
     </section>
   );
 }
 
-/** 4. Google Search Result Card (Dark & Light) */
-function GoogleCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 4. Google Search Result Card (Exact Stitch Dark & Light Template) */
+function GoogleCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
+  const { host, crumb } = getDomainInfo(card.url);
+
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between gap-2 rounded-2xl border p-3.5 shadow-md transition ${
         dark
           ? "border-[#3c4043] bg-[#202124] text-[#dadce0]"
           : "border-[#dadce0] bg-white text-[#202124]"
       }`}
     >
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-0.5 text-xs font-extrabold tracking-tight">
-            <span className="text-[#4285F4]">G</span>
-            <span className="text-[#EA4335]">o</span>
-            <span className="text-[#FBBC05]">o</span>
-            <span className="text-[#4285F4]">g</span>
-            <span className="text-[#34A853]">l</span>
-            <span className="text-[#EA4335]">e</span>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                dark
+                  ? "border-[#3c4043] bg-[#303134] text-[#8ab4f8]"
+                  : "border-[#dadce0] bg-[#f1f3f4] text-[#4285F4]"
+              }`}
+            >
+              <PlatformLogo id="google" />
+            </span>
+            <div className="min-w-0">
+              <p
+                className={`truncate text-[11px] font-medium leading-4 ${
+                  dark ? "text-[#dadce0]" : "text-[#202124]"
+                }`}
+              >
+                {host}
+              </p>
+              <p
+                className={`truncate text-[9px] leading-3 ${
+                  dark ? "text-[#9aa0a6]" : "text-[#4d5156]"
+                }`}
+              >
+                {crumb}
+              </p>
+            </div>
           </div>
-          <ExternalLink
-            className={`h-3 w-3 ${dark ? "text-[#9aa0a6]" : "text-[#4d5156]"}`}
-          />
-        </div>
-
-        <div
-          className={`mb-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${
-            dark
-              ? "border-[#3c4043] bg-[#303134] text-[#8ab4f8]"
-              : "border-[#dadce0] bg-[#f1f3f4] text-[#1a0dab]"
-          }`}
-        >
-          <Search
-            className={`h-3 w-3 shrink-0 ${
+          <MoreVertical
+            className={`h-3.5 w-3.5 shrink-0 ${
               dark ? "text-[#9aa0a6]" : "text-[#4d5156]"
             }`}
           />
-          <span className="truncate text-[10px] font-bold">{card.title}</span>
         </div>
 
+        <h4
+          dir="auto"
+          className={`line-clamp-2 text-[13px] font-medium leading-[18px] hover:underline ${
+            dark ? "text-[#8ab4f8]" : "text-[#1a0dab]"
+          }`}
+        >
+          {card.title}
+        </h4>
+
         <p
-          className={`line-clamp-2 text-[10px] leading-4 ${
+          dir="auto"
+          className={`line-clamp-3 text-[11px] leading-[16px] ${
             dark ? "text-[#bdc1c6]" : "text-[#4d5156]"
           }`}
         >
           {card.content}
         </p>
       </div>
-
-      <span
-        className={`mt-2 block truncate text-[10px] font-semibold ${
-          dark ? "text-[#8ab4f8]" : "text-[#1a0dab]"
-        }`}
-        dir="ltr"
-      >
-        {card.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 34)}
-      </span>
     </article>
   );
 }
 
-/** 5. LinkedIn Post Card (Dark & Light) */
-function LinkedInCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 5. LinkedIn Post Card (Exact Stitch Dark & Light Template) */
+function LinkedInCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
+  const author = card.author || "LinkedIn Member";
+
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between gap-2 rounded-2xl border p-3.5 shadow-md transition ${
         dark
           ? "border-[#38434f] bg-[#1b1f23] text-white/90"
           : "border-[#e0dfdc] bg-white text-black/90"
       }`}
     >
-      <div>
-        <header className="mb-2 flex items-center justify-between gap-2">
+      <div className="space-y-2">
+        <header className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0a66c2] text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a66c2] text-white">
               <PlatformLogo id="linkedin" />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-extrabold">
-                {card.author || "LinkedIn"}
-              </p>
+              <div className="flex items-center gap-1">
+                <span className="truncate text-[11px] font-bold">{author}</span>
+                <span
+                  className={`shrink-0 text-[10px] ${
+                    dark ? "text-white/60" : "text-black/60"
+                  }`}
+                >
+                  • 3rd+
+                </span>
+              </div>
               <p
-                className={`text-[9px] ${
+                className={`truncate text-[9px] ${
                   dark ? "text-white/60" : "text-black/60"
                 }`}
               >
                 LinkedIn Post
               </p>
+              <div
+                className={`flex items-center gap-1 text-[9px] ${
+                  dark ? "text-white/50" : "text-black/50"
+                }`}
+              >
+                <span>Public</span>
+                <span>•</span>
+                <Globe className="h-2.5 w-2.5" />
+              </div>
             </div>
           </div>
-          <span
-            className={`shrink-0 text-[10px] font-bold ${
-              dark ? "text-[#70b5f9]" : "text-[#0a66c2]"
-            }`}
-          >
-            + Follow
-          </span>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <span
+              className={`text-[11px] font-bold ${
+                dark ? "text-[#70b5f9]" : "text-[#0a66c2]"
+              }`}
+            >
+              + Follow
+            </span>
+            <MoreHorizontal
+              className={`h-3.5 w-3.5 ${
+                dark ? "text-white/60" : "text-black/60"
+              }`}
+            />
+          </div>
         </header>
 
         <p
-          className={`line-clamp-3 text-[11px] leading-5 ${
+          dir="auto"
+          className={`line-clamp-3 text-[11px] leading-[16px] ${
             dark ? "text-white/85" : "text-black/85"
           }`}
         >
@@ -396,149 +579,226 @@ function LinkedInCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme
         </p>
       </div>
 
-      <div
-        className={`mt-3 flex items-center justify-between border-t pt-2 text-[10px] font-semibold ${
-          dark
-            ? "border-white/10 text-white/60"
-            : "border-black/10 text-black/60"
-        }`}
-      >
-        <span className="flex items-center gap-1">
-          <ThumbsUp className="h-3 w-3" /> Like
-        </span>
-        <span className="flex items-center gap-1">
-          <MessageCircle className="h-3 w-3" /> Comment
-        </span>
-        <span className="flex items-center gap-1">
-          <Repeat2 className="h-3 w-3" /> Repost
-        </span>
-        <span className="flex items-center gap-1">
-          <Send className="h-3 w-3" />
-        </span>
+      <div className="space-y-1.5">
+        <div
+          className={`flex items-center justify-between text-[10px] ${
+            dark ? "text-white/60" : "text-black/60"
+          }`}
+        >
+          <div className="flex items-center gap-1">
+            <span className="flex -space-x-1">
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#378fe9] text-[8px] text-white">
+                👍
+              </span>
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#df704d] text-[8px] text-white">
+                💡
+              </span>
+              <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#f5bb5c] text-[8px] text-black">
+                👏
+              </span>
+            </span>
+            <span>277</span>
+          </div>
+          <span>48 comments · 11 reposts</span>
+        </div>
+
+        <footer
+          className={`flex items-center justify-between border-t pt-2 text-[10px] font-semibold ${
+            dark
+              ? "border-white/10 text-white/65"
+              : "border-black/10 text-black/65"
+          }`}
+        >
+          <span className="flex items-center gap-1">
+            <ThumbsUp className="h-3 w-3" /> Like
+          </span>
+          <span className="flex items-center gap-1">
+            <MessageCircle className="h-3 w-3" /> Comment
+          </span>
+          <span className="flex items-center gap-1">
+            <Repeat2 className="h-3 w-3" /> Repost
+          </span>
+          <span className="flex items-center gap-1">
+            <Send className="h-3 w-3" /> Send
+          </span>
+        </footer>
       </div>
     </article>
   );
 }
 
-/** 6. Instagram Comment Card (Dark & Light) */
-function InstagramCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 6. Instagram Comment Card (Exact Stitch Dark & Light Template) */
+function InstagramCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
-  const handle = card.author || "Instagram";
+  const handle = (card.author || "instagram").replace(/^@/, "");
+
   return (
     <article
-      className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between overflow-hidden rounded-2xl border shadow-md transition ${
         dark
           ? "border-[#262626] bg-black text-[#f5f5f5]"
           : "border-[#dbdbdb] bg-white text-black"
       }`}
     >
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full p-[2px] text-white"
-              style={{
-                background:
-                  "linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)",
-              }}
-            >
-              <div
-                className={`flex h-full w-full items-center justify-center rounded-full ${
-                  dark ? "bg-black text-[#f5f5f5]" : "bg-white text-[#dc2743]"
-                }`}
-              >
-                <PlatformLogo id="instagram" />
-              </div>
-            </div>
-            <span className="truncate text-[11px] font-extrabold" dir="ltr">
-              {handle}
-            </span>
+      <div className="flex items-start gap-2.5 p-3.5">
+        <div
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full p-[2px]"
+          style={{
+            background:
+              "linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)",
+          }}
+        >
+          <div
+            className={`flex h-full w-full items-center justify-center rounded-full ${
+              dark ? "bg-black text-[#f5f5f5]" : "bg-white text-[#dc2743]"
+            }`}
+          >
+            <PlatformLogo id="instagram" />
           </div>
-          <Heart className="h-3.5 w-3.5 shrink-0 fill-[#ff3040] text-[#ff3040]" />
         </div>
 
-        <p
-          className={`line-clamp-3 text-[11px] leading-5 ${
-            dark ? "text-[#f5f5f5]" : "text-[#262626]"
-          }`}
-        >
-          {card.content || card.title}
-        </p>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p dir="auto" className="line-clamp-3 text-[11px] leading-[16px]">
+            <span className="mr-1 inline-flex items-center gap-0.5 font-bold">
+              {handle}
+              <BadgeCheck className="inline h-3 w-3 text-[#0095f6]" />
+            </span>
+            <span className={dark ? "text-[#f5f5f5]" : "text-[#262626]"}>
+              {card.content || card.title}
+            </span>{" "}
+            <span className={dark ? "text-[#a8a8a8]" : "text-[#737373]"}>
+              12h
+            </span>
+          </p>
+
+          <div
+            className={`flex items-center gap-3 text-[10px] font-semibold ${
+              dark ? "text-[#a8a8a8]" : "text-[#737373]"
+            }`}
+          >
+            <span>121 likes</span>
+            <span>Reply</span>
+            <span>See translation</span>
+          </div>
+        </div>
+
+        <Heart className="mt-1 h-3.5 w-3.5 shrink-0 fill-[#ff3040] text-[#ff3040]" />
       </div>
 
       <div
-        className={`mt-3 flex items-center gap-3 text-[10px] font-semibold ${
-          dark ? "text-[#a8a8a8]" : "text-[#737373]"
+        className={`flex items-center justify-between border-t px-3.5 py-2 text-[10px] ${
+          dark
+            ? "border-[#262626] bg-[#121212] text-[#a8a8a8]"
+            : "border-[#dbdbdb] bg-[#fafafa] text-[#737373]"
         }`}
       >
-        <span>Reply</span>
-        <span>See translation</span>
+        <span className="truncate">@{handle}</span>
+        <span className="shrink-0 font-bold text-[#0095f6]">
+          Open on Instagram ↗
+        </span>
       </div>
     </article>
   );
 }
 
-/** 7. TikTok Comment Bubble Card (Dark & Light) */
-function TikTokCard({ card, theme }: { card: ResearchSnippet; theme: CardTheme }) {
+/** 7. TikTok Comment Card (Exact Stitch Dark & Light Template) */
+function TikTokCard({
+  card,
+  theme,
+}: {
+  card: ResearchSnippet;
+  theme: CardTheme;
+}) {
   const dark = theme === "dark";
-  const handle = card.author || "@tiktok";
+  const handle = (card.author || "tiktok").replace(/^@/, "");
+
   return (
     <article
-      className={`relative flex h-full flex-col justify-between rounded-2xl rounded-bl-sm border p-3.5 shadow-md transition ${
+      dir="ltr"
+      className={`flex h-full flex-col justify-between overflow-hidden rounded-2xl border shadow-md transition ${
         dark
           ? "border-white/12 bg-[#121212] text-white/90"
           : "border-black/12 bg-white text-[#161823]"
       }`}
     >
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                dark ? "bg-[#252525] text-white" : "bg-[#161823] text-white"
-              }`}
-            >
-              <PlatformLogo id="tiktok" />
-            </div>
-            <span
-              className={`truncate text-[10px] font-bold ${
-                dark ? "text-white/55" : "text-[#161823]/55"
-              }`}
-              dir="ltr"
-            >
-              Reply to {handle}
-            </span>
-          </div>
-          <MoreHorizontal
-            className={`h-3.5 w-3.5 shrink-0 ${
-              dark ? "text-white/50" : "text-[#161823]/50"
-            }`}
-          />
+      <div className="flex items-start gap-2.5 p-3.5">
+        <div
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+            dark ? "bg-[#252525] text-white" : "bg-[#161823] text-white"
+          }`}
+        >
+          <PlatformLogo id="tiktok" />
         </div>
 
-        <h4 className="line-clamp-3 text-xs font-extrabold leading-5">
-          {card.title || card.content}
-        </h4>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[11px] font-bold">{handle}</span>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                dark
+                  ? "bg-[#fe2c55]/20 text-[#ff4d6d]"
+                  : "bg-[#fe2c55]/10 text-[#fe2c55]"
+              }`}
+            >
+              Creator
+            </span>
+          </div>
+
+          <p
+            dir="auto"
+            className={`line-clamp-3 text-[11px] leading-[16px] ${
+              dark ? "text-white/85" : "text-[#161823]/85"
+            }`}
+          >
+            {card.title || card.content}
+          </p>
+
+          <div
+            className={`flex items-center gap-2.5 pt-0.5 text-[10px] ${
+              dark ? "text-white/50" : "text-[#161823]/55"
+            }`}
+          >
+            <span>Reply</span>
+            <span className="flex items-center gap-0.5 font-semibold">
+              View 14 replies <ChevronDown className="h-2.5 w-2.5" />
+            </span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-col items-center gap-0.5 pt-1">
+          <Heart
+            className={`h-3.5 w-3.5 ${
+              dark
+                ? "fill-[#ff4d6d] text-[#ff4d6d]"
+                : "fill-[#fe2c55] text-[#fe2c55]"
+            }`}
+          />
+          <span
+            className={`text-[9px] font-semibold ${
+              dark ? "text-white/55" : "text-[#161823]/55"
+            }`}
+          >
+            1.4K
+          </span>
+        </div>
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between">
-        <span
-          className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${
-            dark
-              ? "bg-[#252525] text-white/75"
-              : "bg-[#f1f1f2] text-[#161823]/75"
-          }`}
-          dir="ltr"
-        >
-          tiktok.com
-        </span>
-        <Heart
-          className={`h-3.5 w-3.5 ${
-            dark
-              ? "fill-[#ff4d6d] text-[#ff4d6d]"
-              : "fill-[#fe2c55] text-[#fe2c55]"
-          }`}
-        />
+      <div
+        className={`flex items-center justify-between border-t px-3.5 py-2 text-[10px] ${
+          dark
+            ? "border-white/10 bg-[#1a1a1a] text-white/55"
+            : "border-black/10 bg-[#f8f8f9] text-[#161823]/60"
+        }`}
+      >
+        <span>tiktok.com</span>
+        <span className="font-bold text-[#fe2c55]">Open on TikTok ↗</span>
       </div>
     </article>
   );
